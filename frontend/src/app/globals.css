@@ -1,15 +1,30 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #faf7f2;
+  --bg-canvas: #f4f1ea;
   --surface: #ffffff;
-  --surface-muted: #f3eee6;
-  --border-subtle: #e6dfd5;
-  --ink-primary: #1a1816;
-  --ink-secondary: #574f46;
-  --accent-saffron: #d97706;
-  --accent-crimson: #b91c1c;
+  --surface-board: #fffdf9;
+  --surface-muted: #ece6da;
+  --border-subtle: #dcd4c6;
+  --border-strong: #c5baa8;
+  --ink-primary: #131a18;
+  --ink-secondary: #535c57;
+
+  /* Deep Peacock Emerald Command Rail */
+  --rail-bg: #0d2824;
+  --rail-surface: #153933;
+  --rail-hover: #12312c;
+  --rail-border: #1e463f;
+  --rail-ink: #f6f3ec;
+  --rail-muted: #a6bdb7;
+
+  /* Luxury Hospitality Accents */
+  --accent-brass: #c27d18;
+  --accent-brass-bright: #e3b65b;
+  --accent-burgundy: #8e2638;
   --accent-emerald: #047857;
+  --accent-slate-blue: #294c7a;
+  --accent-crimson: #b91c1c;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
@@ -21,8 +36,8 @@ body {
 }
 
 ::selection {
-  background: #fde68a;
-  color: #1a1816;
+  background: #f3d796;
+  color: #0d2824;
 }
 
 .font-mono {
@@ -34,45 +49,44 @@ body {
 }
 
 .tactile-btn {
-  transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .tactile-btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 @keyframes popoverEnter {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(-4px);
+    transform: translateY(4px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 .popover-enter {
-  transform-origin: top right;
-  animation: popoverEnter 170ms var(--ease-out) forwards;
+  animation: popoverEnter 160ms var(--ease-out) forwards;
 }
 
 @keyframes ringPulse {
   0%, 100% {
-    opacity: 0.85;
-    transform: scale(0.94);
+    opacity: 0.78;
+    transform: scale(0.96);
   }
   50% {
     opacity: 0.25;
-    transform: scale(1.12);
+    transform: scale(1.08);
   }
 }
 
 .svg-pulse-ring {
   transform-box: fill-box;
   transform-origin: center;
-  animation: ringPulse 2s var(--ease-out) infinite;
+  animation: ringPulse 2.1s var(--ease-out) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -96,10 +110,10 @@ body {
   scrollbar-width: none;
 }
 
-/* Custom subtle scrollbars for inspector panels */
+/* Custom architectural scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -107,20 +121,20 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(120, 113, 108, 0.25);
+  background: #c5baa8;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 113, 108, 0.45);
+  background: #9fa7a1;
 }
 
 @media print {
-  header,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
   .no-print {
     display: none !important;
-  }
-  body {
-    background: #ffffff;
   }
 }

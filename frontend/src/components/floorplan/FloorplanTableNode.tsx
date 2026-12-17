@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { Table } from "@/lib/contracts";
-import { getGroupStyle, type TableOccupancySummary } from "@/lib/theme";
+import { getMacroSideColor, type TableOccupancySummary } from "@/lib/theme";
 import { getTableVisualStyle, type FloorplanLens } from "./floorplanTypes";
 
 interface FloorplanTableNodeProps {
@@ -41,21 +41,22 @@ export function FloorplanTableNode({
   const seatsUsed = summary?.seatsUsed ?? 0;
   const isEmpty = seatsUsed === 0;
   const isOver = seatsUsed > table.capacity;
+  const hasOpenSeats = !isOver && seatsUsed < table.capacity;
 
-  const seatColors: { color: string; isBuffer: boolean }[] = [];
+  const seatSlots: { sideColor: string; isBuffer: boolean }[] = [];
   if (summary) {
     for (const party of summary.parties) {
-      const style = getGroupStyle(party.group);
+      const sideColor = getMacroSideColor(party.group);
       for (let i = 0; i < party.size; i++) {
-        seatColors.push({ color: style.color, isBuffer: false });
+        seatSlots.push({ sideColor, isBuffer: false });
       }
       for (let b = 0; b < party.wheelchairs; b++) {
-        seatColors.push({ color: "#059669", isBuffer: true });
+        seatSlots.push({ sideColor: "#047857", isBuffer: true });
       }
     }
   }
 
-  const pipTotal = Math.max(table.capacity, seatColors.length);
+  const slotCount = Math.max(table.capacity, seatSlots.length);
   const { ringStroke, circleFill } = getTableVisualStyle(
     table,
     summary,
@@ -75,10 +76,31 @@ export function FloorplanTableNode({
     .filter(Boolean)
     .join(", ");
 
+  const resolveChairFill = (
+    slot: { sideColor: string; isBuffer: boolean } | undefined,
+    isOverflow: boolean
+  ) => {
+    if (isOverflow) return "#dc2626";
+    if (!slot) return "#f3efe6";
+    if (slot.isBuffer) return "#047857";
+    if (lens === "GROUPS") return slot.sideColor;
+    if (lens === "FEUDS_MOVES") {
+      if (isMovedTo || hasNewParty) return "#047857";
+      if (isMovedFrom) return "#c27d18";
+      return "#526660";
+    }
+    if (lens === "ACCESSIBILITY") {
+      if (table.wheelchairAccessible) return "#047857";
+      if (summary?.hasPinned) return "#c27d18";
+      return "#939894";
+    }
+    return "#164e44";
+  };
+
   return (
     <g
       transform={`translate(${table.x}, ${table.y})`}
-      opacity={isDimmed ? 0.24 : 1}
+      opacity={isDimmed ? 0.22 : 1}
       onClick={() => onSelect(table.tableId)}
       onMouseEnter={() => onHoverChange(table.tableId)}
       onMouseLeave={() => onHoverChange(null)}
@@ -96,28 +118,28 @@ export function FloorplanTableNode({
         }
       }}
     >
-      {/* CSS-controlled Pulse Ring (automatically disabled under prefers-reduced-motion) */}
+      {/* Pulse Ring on Newly Repaired Tables */}
       {lens === "FEUDS_MOVES" && (isMovedTo || hasNewParty) && (
         <circle
           cx="0"
           cy="0"
-          r="43"
+          r="48"
           fill="none"
           stroke="#047857"
-          strokeWidth="2"
+          strokeWidth="2.4"
           className="svg-pulse-ring"
         />
       )}
 
-      {/* Spotlight Halo */}
+      {/* Spotlight Search Match Ring */}
       {isSpotlighted && (
         <circle
           cx="0"
           cy="0"
-          r="45"
+          r="49"
           fill="none"
-          stroke="#d97706"
-          strokeWidth="2.5"
+          stroke="#c27d18"
+          strokeWidth="3"
         />
       )}
 
@@ -126,112 +148,149 @@ export function FloorplanTableNode({
         <circle
           cx="0"
           cy="0"
-          r="46"
+          r="50"
           fill="none"
-          stroke="#d97706"
-          strokeWidth="2.5"
+          stroke="#c27d18"
+          strokeWidth="3"
         />
       )}
 
-      {/* Selection / Hover / Move Halo */}
+      {/* Selected / Hover / Move Halo */}
       {(isSelected ||
         isHovered ||
         (lens === "FEUDS_MOVES" && (isMovedTo || isMovedFrom || hasNewParty))) && (
         <circle
           cx="0"
           cy="0"
-          r="42"
+          r="47"
           fill="none"
           stroke={
             isSelected
-              ? "#1c1917"
+              ? "#0d2824"
               : isMovedTo || hasNewParty
               ? "#047857"
-              : "#d97706"
+              : "#c27d18"
           }
-          strokeWidth={isSelected ? "2.5" : "1.8"}
-          strokeDasharray={isSelected ? undefined : "4 3"}
+          strokeWidth={isSelected ? "3.2" : "2.1"}
+          strokeDasharray={isSelected ? undefined : "5 3"}
         />
       )}
 
-      {/* Perimeter Seat Pips */}
-      {Array.from({ length: pipTotal }).map((_, idx) => {
-        const angle = (idx / pipTotal) * Math.PI * 2 - Math.PI / 2;
-        const px = Math.cos(angle) * 34;
-        const py = Math.sin(angle) * 34;
-        const slot = seatColors[idx];
-        const isOverflowSlot = idx >= table.capacity;
+      {/* Upscaled Sculpted Radial Banquet Chairs Hugging Perimeter */}
+      {Array.from({ length: slotCount }).map((_, idx) => {
+        const angleDeg = (idx / slotCount) * 360;
+        const slot = seatSlots[idx];
+        const isOverflow = idx >= table.capacity;
+        const fill = resolveChairFill(slot, isOverflow);
+        const w = slot?.isBuffer ? 14.2 : 11.4;
+        const h = slot?.isBuffer ? 7 : 6.2;
         return (
-          <circle
-            key={idx}
-            cx={px}
-            cy={py}
-            r={slot?.isBuffer ? 4.2 : 3.5}
-            fill={isOverflowSlot ? "#dc2626" : slot ? slot.color : "#e7e5e4"}
-            stroke={slot?.isBuffer ? "#ffffff" : "none"}
-            strokeWidth={slot?.isBuffer ? 1 : 0}
-          />
+          <g key={idx} transform={`rotate(${angleDeg})`}>
+            <rect
+              x={-w / 2}
+              y={-42.6}
+              width={w}
+              height={h}
+              rx={slot?.isBuffer ? 3.2 : 2.5}
+              fill={fill}
+              stroke={!slot && !isOverflow ? "#c2b6a2" : slot?.isBuffer ? "#fffdf9" : "none"}
+              strokeWidth={!slot && !isOverflow ? 1.1 : slot?.isBuffer ? 1 : 0}
+            />
+          </g>
         );
       })}
 
-      {/* Main Table Circle */}
+      {/* Main Generous Round Banquet Tablecloth */}
       <circle
         cx="0"
         cy="0"
-        r="25"
+        r="32.5"
         fill={circleFill}
+        stroke={isSelected ? "#0d2824" : ringStroke}
+        strokeWidth={isSelected ? "3.2" : "2.3"}
+      />
+      <circle
+        cx="0"
+        cy="0"
+        r="28.5"
+        fill="none"
         stroke={ringStroke}
-        strokeWidth={isSelected ? "3" : "2.2"}
+        strokeOpacity="0.22"
+        strokeWidth="1"
       />
 
-      {/* Table ID & Occupancy */}
+      {/* High-Readability Centered Table ID & Occupancy */}
       <text
         x="0"
         y="-2"
         textAnchor="middle"
-        fontSize="11"
-        fontWeight="700"
-        fill="#1c1917"
+        fontSize="15.5"
+        fontWeight="800"
+        letterSpacing="-0.02em"
+        fill="#0d2824"
       >
         {table.tableId}
       </text>
       <text
         x="0"
-        y="11"
+        y="14"
         textAnchor="middle"
-        fontSize="9.5"
-        fontWeight="600"
-        fill={isEmpty ? "#a8a29e" : isOver ? "#b91c1c" : "#57534e"}
+        fontSize="12.5"
+        fontWeight="700"
+        className="font-mono tabular-nums"
+        fill={
+          isEmpty
+            ? "#8c8477"
+            : isOver
+            ? "#b91c1c"
+            : hasOpenSeats
+            ? "#047857"
+            : "#3f4944"
+        }
       >
         {seatsUsed}/{table.capacity}
       </text>
 
-      {/* Crisp Vector Wheelchair Badge */}
+      {/* Crisp Wheelchair Seal (Accessible Tables Only) */}
       {table.wheelchairAccessible && (
-        <g transform="translate(18, -19)">
-          <circle cx="0" cy="0" r="7.5" fill="#047857" />
-          <circle cx="0" cy="-3" r="1.3" fill="#ffffff" />
+        <g transform="translate(24, -24)">
+          <circle
+            cx="0"
+            cy="0"
+            r="8.6"
+            fill="#047857"
+            stroke="#fffdf9"
+            strokeWidth="1.5"
+          />
+          <circle cx="0" cy="-3.3" r="1.4" fill="#ffffff" />
           <path
-            d="M-0.5 -1 V1.6 H2.2 L3.2 4 M-1.5 0.5 A2.8 2.8 0 1 0 1.4 3.8"
+            d="M-0.6 -1.2 V1.8 H2.5 L3.6 4.4 M-1.7 0.6 A3.1 3.1 0 1 0 1.6 4.2"
             fill="none"
             stroke="#ffffff"
-            strokeWidth="1.25"
+            strokeWidth="1.45"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </g>
       )}
 
-      {/* Crisp Vector Pinned VIP Lock Badge */}
+      {/* Crisp Pinned VIP Seal (Pinned Tables Only) */}
       {summary?.hasPinned && (
-        <g transform="translate(-18, -19)">
-          <circle cx="0" cy="0" r="7.5" fill="#d97706" />
-          <rect x="-3" y="-1" width="6" height="4.8" rx="1" fill="#ffffff" />
+        <g transform="translate(-24, -24)">
+          <circle
+            cx="0"
+            cy="0"
+            r="8.6"
+            fill="#c27d18"
+            stroke="#fffdf9"
+            strokeWidth="1.5"
+          />
+          <rect x="-3.4" y="-1" width="6.8" height="5.3" rx="1.2" fill="#ffffff" />
           <path
-            d="M-1.8 -1 V-2.4 A1.8 1.8 0 0 1 1.8 -2.4 V-1"
+            d="M-2 -1 V-2.7 A2 2 0 0 1 2 -2.7 V-1"
             fill="none"
             stroke="#ffffff"
-            strokeWidth="1.3"
+            strokeWidth="1.5"
           />
         </g>
       )}

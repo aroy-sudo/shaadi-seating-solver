@@ -13,7 +13,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type { ChangeDiff, ShaadiEvent } from "@/lib/contracts";
-import { buildTableSummaries, GROUP_STYLES } from "@/lib/theme";
+import { buildTableSummaries } from "@/lib/theme";
 import { FloorplanTableNode } from "./floorplan/FloorplanTableNode";
 import { buildFeudArcs, type FloorplanLens } from "./floorplan/floorplanTypes";
 import { FloorplanVenueLayer } from "./floorplan/FloorplanVenueLayer";
@@ -39,11 +39,23 @@ const LENS_OPTIONS: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: "THERMAL", label: "Thermal Zones", icon: Flame },
-  { id: "GROUPS", label: "Family Groups", icon: Layers },
-  { id: "ACCESSIBILITY", label: "Wheelchair & Pinned", icon: Accessibility },
-  { id: "FEUDS_MOVES", label: "Feuds & Move Diff", icon: GitCompareArrows },
+  { id: "THERMAL", label: "Hall Overview", icon: Flame },
+  { id: "GROUPS", label: "Family Sides", icon: Layers },
+  { id: "ACCESSIBILITY", label: "Access & VIP", icon: Accessibility },
+  { id: "FEUDS_MOVES", label: "Feuds & Moves", icon: GitCompareArrows },
 ];
+
+const SIDE_LEGEND = [
+  { label: "VIP & Immediate", color: "#c27d18" },
+  { label: "Groom's Side", color: "#294c7a" },
+  { label: "Bride's Side", color: "#8e2638" },
+  { label: "Friends", color: "#1b5e50" },
+  { label: "Colleagues", color: "#5e6862" },
+];
+
+// Tighter crop inside the 1200x800 venue to maximize table readability at 100% zoom
+const FIT_MARGIN_X = 18;
+const FIT_MARGIN_Y = 10;
 
 export function BanquetFloorplan({
   event,
@@ -95,21 +107,36 @@ export function BanquetFloorplan({
     return ids;
   }, [addedPartyIds, assignments]);
 
+  const spotlightFeudPartyIds = useMemo(() => {
+    const ids = new Set<string>(["P005", "P006", ...addedPartyIds]);
+    return ids;
+  }, [addedPartyIds]);
+
   const activeFocusTableId = hoveredTableId ?? focusedTableId ?? selectedTableId;
   const feudArcs = useMemo(
     () =>
-      buildFeudArcs(event, assignments, tablesById, lens, activeFocusTableId),
-    [event, assignments, tablesById, lens, activeFocusTableId]
+      buildFeudArcs(
+        event,
+        assignments,
+        tablesById,
+        lens,
+        activeFocusTableId,
+        spotlightFeudPartyIds
+      ),
+    [event, assignments, tablesById, lens, activeFocusTableId, spotlightFeudPartyIds]
   );
+
+  const fitWidth = Math.max(400, event.venue.width - FIT_MARGIN_X * 2);
+  const fitHeight = Math.max(300, event.venue.height - FIT_MARGIN_Y * 2);
 
   const clampPanForZoom = (
     nextPan: { x: number; y: number },
     targetZoom: number
   ) => {
-    const vw = event.venue.width / targetZoom;
-    const vh = event.venue.height / targetZoom;
-    const maxX = Math.max(0, (event.venue.width - vw) / 2);
-    const maxY = Math.max(0, (event.venue.height - vh) / 2);
+    const vw = fitWidth / targetZoom;
+    const vh = fitHeight / targetZoom;
+    const maxX = Math.max(0, (fitWidth - vw) / 2);
+    const maxY = Math.max(0, (fitHeight - vh) / 2);
     return {
       x: Math.max(-maxX, Math.min(maxX, nextPan.x)),
       y: Math.max(-maxY, Math.min(maxY, nextPan.y)),
@@ -127,11 +154,11 @@ export function BanquetFloorplan({
     });
   };
 
-  const vbWidth = event.venue.width / zoom;
-  const vbHeight = event.venue.height / zoom;
+  const vbWidth = fitWidth / zoom;
+  const vbHeight = fitHeight / zoom;
   const clampedPan = clampPanForZoom(pan, zoom);
-  const vbX = (event.venue.width - vbWidth) / 2 + clampedPan.x;
-  const vbY = (event.venue.height - vbHeight) / 2 + clampedPan.y;
+  const vbX = FIT_MARGIN_X + (fitWidth - vbWidth) / 2 + clampedPan.x;
+  const vbY = FIT_MARGIN_Y + (fitHeight - vbHeight) / 2 + clampedPan.y;
 
   const tooltipTableId = hoveredTableId ?? focusedTableId;
   const tooltipSummary = tooltipTableId ? summaries.get(tooltipTableId) : null;
@@ -145,12 +172,12 @@ export function BanquetFloorplan({
     <div
       role="region"
       aria-label="Banquet Hall 2D Seating Floorplan"
-      className="rounded-2xl border border-[var(--border-subtle)] bg-white overflow-hidden flex flex-col"
+      className="rounded-xl border border-[var(--border-subtle)] bg-white overflow-hidden flex flex-col"
     >
-      {/* Toolbar */}
-      <div className="border-b border-[var(--border-subtle)] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 bg-stone-50/70">
+      {/* Clean Lens & Zoom Bar */}
+      <div className="border-b border-[var(--border-subtle)] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 bg-[#f8f5ee]">
         {showLensToolbar && onLensChange ? (
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
             {LENS_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = lens === opt.id;
@@ -160,21 +187,25 @@ export function BanquetFloorplan({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onLensChange(opt.id)}
-                  className={`tactile-btn inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium ${
+                  className={`tactile-btn inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold ${
                     active
-                      ? "bg-amber-600 text-white shadow-sm"
-                      : "bg-white text-stone-700 border border-stone-200 hover:bg-stone-100"
+                      ? "bg-[#0d2824] text-[#f6f3ec]"
+                      : "bg-white text-[var(--ink-secondary)] border border-[var(--border-subtle)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon
+                    className={`h-3.5 w-3.5 ${
+                      active ? "text-[#e3b65b]" : ""
+                    }`}
+                  />
                   <span>{opt.label}</span>
                 </button>
               );
             })}
           </div>
         ) : (
-          <div className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
-            <GitCompareArrows className="h-4 w-4 text-amber-600" />
+          <div className="text-[13px] font-semibold text-[#0d2824] flex items-center gap-1.5">
+            <GitCompareArrows className="h-4 w-4 text-[#047857]" />
             <span>Live Move-Diff Hall Overlay</span>
           </div>
         )}
@@ -184,23 +215,23 @@ export function BanquetFloorplan({
           <button
             type="button"
             onClick={() => applyZoom(-0.25)}
-            className="tactile-btn rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
+            className="tactile-btn rounded-lg border border-[var(--border-subtle)] bg-white p-1.5 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
             aria-label="Zoom out floorplan"
             title="Zoom out"
           >
-            <ZoomOut className="h-3.5 w-3.5" />
+            <ZoomOut className="h-4 w-4" />
           </button>
-          <span className="font-mono tabular-nums text-[11px] text-stone-600 w-10 text-center">
+          <span className="font-mono tabular-nums text-xs font-semibold text-[var(--ink-primary)] w-11 text-center">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             onClick={() => applyZoom(0.25)}
-            className="tactile-btn rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
+            className="tactile-btn rounded-lg border border-[var(--border-subtle)] bg-white p-1.5 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
             aria-label="Zoom in floorplan"
             title="Zoom in"
           >
-            <ZoomIn className="h-3.5 w-3.5" />
+            <ZoomIn className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -208,18 +239,18 @@ export function BanquetFloorplan({
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
-            className="tactile-btn rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
+            className="tactile-btn rounded-lg border border-[var(--border-subtle)] bg-white p-1.5 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
             aria-label="Reset zoom to fit hall"
             title="Fit entire hall"
           >
-            <Maximize2 className="h-3.5 w-3.5" />
+            <Maximize2 className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Interactive SVG Canvas */}
+      {/* Top-View Architectural Banquet SVG Canvas */}
       <div
-        className={`relative w-full bg-[#fcfaf6] select-none ${
+        className={`relative w-full bg-[#fffdf9] select-none ${
           zoom > 1 ? "cursor-grab active:cursor-grabbing touch-none" : ""
         }`}
         onPointerDown={(e) => {
@@ -301,34 +332,34 @@ export function BanquetFloorplan({
           })}
         </svg>
 
-        {/* Dynamic Corner-Avoiding Tooltip */}
+        {/* Sleek Emerald Floating Hover Tooltip */}
         {tooltipSummary && (
           <div
-            className={`pointer-events-none hidden sm:block absolute z-20 max-w-xs rounded-xl border border-stone-200 bg-white/95 backdrop-blur px-3 py-2 shadow-lg text-xs ${
+            className={`pointer-events-none hidden sm:block absolute z-20 max-w-xs rounded-xl border border-[#1f4d45] bg-[#0d2824]/95 backdrop-blur px-3.5 py-2.5 shadow-[0_12px_28px_-6px_rgba(13,40,36,0.35)] text-xs text-[#f6f3ec] ${
               tooltipInBottomLeft ? "top-3 right-3" : "bottom-3 left-3"
             }`}
           >
-            <div className="flex items-center justify-between gap-3 mb-1">
-              <span className="font-bold text-stone-900">
+            <div className="flex items-center justify-between gap-4 mb-1">
+              <span className="text-[13px] font-bold text-[#f6f3ec]">
                 {tooltipSummary.table.label} ({tooltipSummary.table.tableId})
               </span>
-              <span className="font-mono tabular-nums text-[11px] font-semibold text-stone-700">
-                {tooltipSummary.seatsUsed}/{tooltipSummary.table.capacity} Seat Cost
+              <span className="font-mono tabular-nums text-xs font-bold text-[#e3b65b]">
+                {tooltipSummary.seatsUsed}/{tooltipSummary.table.capacity}
               </span>
             </div>
-            <div className="flex flex-wrap gap-1 mb-1.5 text-[10px]">
-              <span className="rounded bg-stone-100 px-1.5 py-0.5 text-stone-700">
+            <div className="flex flex-wrap gap-1.5 mb-2 text-[11px]">
+              <span className="rounded bg-[#173e37] px-2 py-0.5 text-[#d6e4e0]">
                 {tooltipSummary.table.zone.replace(/_/g, " ")} · Warmth{" "}
                 {tooltipSummary.table.warmthScore}
               </span>
               {tooltipSummary.table.wheelchairAccessible && (
-                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800">
+                <span className="rounded bg-[#064e3b] px-2 py-0.5 text-[#a7f3d0]">
                   Wheelchair Accessible
                 </span>
               )}
             </div>
             {tooltipSummary.parties.length > 0 ? (
-              <ul className="space-y-0.5 text-[11px] text-stone-600">
+              <ul className="space-y-0.5 text-xs text-[#d6e4e0]">
                 {tooltipSummary.parties.map((p) => (
                   <li key={p.partyId} className="truncate">
                     • {p.name} ({p.size}g
@@ -337,64 +368,68 @@ export function BanquetFloorplan({
                 ))}
               </ul>
             ) : (
-              <p className="text-[11px] text-stone-400">No parties seated yet</p>
+              <p className="text-xs text-[#8ca8a1]">No parties seated</p>
             )}
           </div>
         )}
       </div>
 
-      {/* Lens-Aware Legend Footer */}
-      <div className="border-t border-[var(--border-subtle)] px-3 sm:px-4 py-2 bg-stone-50/70 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-stone-600">
+      {/* Clear Contextual Legend Footer */}
+      <div className="border-t border-[var(--border-subtle)] px-3 sm:px-4 py-2 bg-[#f8f5ee] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--ink-primary)]">
         {lens === "GROUPS" ? (
-          Object.entries(GROUP_STYLES).map(([key, style]) => (
-            <span key={key} className="inline-flex items-center gap-1.5">
+          SIDE_LEGEND.map((item) => (
+            <span key={item.label} className="inline-flex items-center gap-1.5 font-medium">
               <span
-                className="h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: style.color }}
+                className="h-3 w-3 rounded-sm shrink-0"
+                style={{ backgroundColor: item.color }}
               />
-              {style.short}
+              {item.label}
             </span>
           ))
         ) : lens === "FEUDS_MOVES" ? (
           <>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full border-2 border-emerald-700 bg-emerald-50" />
-              Moved To / Newly Seated
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="h-3 w-3 rounded-full border-2 border-[#047857] bg-[#ecf9f3]" />
+              Moved / Added Here
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-amber-600" />
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="h-3 w-3 rounded-full border-2 border-dashed border-[#c27d18]" />
               Moved From
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-4 border-t-2 border-emerald-700" />
-              Relocation Arrow
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="h-0.5 w-4 border-t-2 border-[#047857]" />
+              Repair Arrow
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-4 border-t-2 border-dashed border-rose-600" />
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="h-0.5 w-4 border-t-2 border-dashed border-[#b91c1c]" />
               Feud Separated
             </span>
           </>
         ) : (
           <>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-              Warm Heater Zone
+              <span className="h-3 w-3 rounded-full bg-[#e3a83b]" />
+              Heater Comfort Ring
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Snowflake className="h-3 w-3 text-sky-600" />
-              Cold Entrance Draught
+              <Snowflake className="h-3.5 w-3.5 text-[#195978]" />
+              Doorway Draught
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Accessibility className="h-3.5 w-3.5 text-emerald-700" />
-              Wide-Aisle Accessible (+1 Buffer)
+              <span className="h-2.5 w-4 rounded-sm bg-[#164e44]" />
+              Seated Chair
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5 text-amber-600" />
+              <span className="h-2.5 w-4 rounded-sm bg-[#f3efe6] border border-[#c2b6a2]" />
+              Open Seat
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Accessibility className="h-3.5 w-3.5 text-[#047857]" />
+              Wheelchair Bay
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="h-3.5 w-3.5 text-[#c27d18]" />
               Pinned VIP
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-4 border-t-2 border-dashed border-rose-600" />
-              Feud Separated
             </span>
           </>
         )}

@@ -133,258 +133,264 @@ export default function GuestsPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-lg sm:text-xl font-bold text-stone-900">
+    <div className="flex flex-col">
+      <div className="border-b border-[var(--border-subtle)] bg-white px-4 sm:px-6 py-3.5">
+        <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#0d2824]">
           Party &amp; Constraint Roster
         </h1>
-        <p className="text-xs sm:text-sm text-stone-600 max-w-2xl">
-          Search every atomic <strong>Party</strong>, inspect{" "}
-          <strong>Seat Cost</strong> (Guests + Wheelchair Buffers), and locate
-          any party on the banquet floorplan.
+        <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-0.5 max-w-2xl">
+          Search every family party, verify Seat Cost (Guests + Wheelchair
+          Buffers), and locate any party directly on the wedding floorplan.
         </p>
       </div>
 
-      {/* Filters Bar */}
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-3.5 sm:p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search className="h-4 w-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              aria-label="Search parties by name, ID, table, social group, or feud"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search Rajesh, T05, Groom Family..."
-              className="w-full rounded-xl border border-stone-200 pl-9 pr-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-            />
-          </div>
-          <select
-            aria-label="Filter by social group"
-            value={groupFilter}
-            onChange={(e) => setGroupFilter(e.target.value)}
-            className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-base sm:text-sm text-stone-700"
-          >
-            <option value="ALL">All Social Groups</option>
-            {groupOptions.map((key) => (
-              <option key={key} value={key}>
-                {getGroupStyle(key).label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {filterChips.map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              aria-pressed={quickFilter === chip.id}
-              onClick={() => setQuickFilter(chip.id)}
-              className={`tactile-btn rounded-full px-3 py-1 text-xs font-medium tabular-nums ${
-                quickFilter === chip.id
-                  ? "bg-stone-900 text-white"
-                  : "bg-stone-100 text-stone-700 hover:bg-stone-200"
-              }`}
+      <div className="p-4 sm:p-6 space-y-4">
+        {/* Filters Panel */}
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1">
+              <Search className="h-4 w-4 text-[#7a827d] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                aria-label="Search parties by name, ID, table, social group, or feud"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search Rajesh, T05, Groom Family..."
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fffdf9] pl-9 pr-3 py-2 text-base sm:text-sm text-[var(--ink-primary)] focus:outline-none focus:ring-2 focus:ring-[#c27d18]/30"
+              />
+            </div>
+            <select
+              aria-label="Filter by social group"
+              value={groupFilter}
+              onChange={(e) => setGroupFilter(e.target.value)}
+              className="rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-base sm:text-sm text-[var(--ink-primary)]"
             >
-              {chip.label}
+              <option value="ALL">All Social Groups</option>
+              {groupOptions.map((key) => (
+                <option key={key} value={key}>
+                  {getGroupStyle(key).label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {filterChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                aria-pressed={quickFilter === chip.id}
+                onClick={() => setQuickFilter(chip.id)}
+                className={`tactile-btn rounded-full px-3 py-1 text-xs font-medium tabular-nums ${
+                  quickFilter === chip.id
+                    ? "bg-[#0d2824] text-[#e3b65b]"
+                    : "bg-[#f4f1ea] text-[var(--ink-secondary)] hover:bg-[#e7e1d4] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="text-xs text-[var(--ink-secondary)] px-1 tabular-nums">
+          Showing <strong>{filteredParties.length}</strong> parties (
+          {filteredParties.reduce((s, p) => s + p.size, 0)} guests ·{" "}
+          {filteredParties.reduce((s, p) => s + partySeatCost(p), 0)} Seat Cost)
+        </div>
+
+        {filteredParties.length === 0 ? (
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-white p-8 text-center space-y-2.5">
+            <p className="text-sm font-semibold text-[#0d2824]">
+              No matching parties found
+            </p>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              {!activePlan && quickFilter === "DRAUGHT"
+                ? "Run an Initial Solve first to check which parties landed near entrance draught zones."
+                : "Try clearing the search query or switching back to All parties."}
+            </p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="tactile-btn rounded-lg bg-[#0d2824] px-3 py-1.5 text-xs font-semibold text-[#f6f3ec] hover:bg-[#153933]"
+            >
+              Reset Filters
             </button>
-          ))}
-        </div>
-      </div>
+          </div>
+        ) : (
+          <>
+            {/* Desktop Directory Table */}
+            <div className="hidden md:block rounded-xl border border-[var(--border-subtle)] bg-white overflow-x-auto">
+              <table className="w-full text-left text-xs tabular-nums">
+                <thead className="bg-[#f8f5ee] border-b border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--ink-secondary)]">
+                  <tr>
+                    <th scope="col" className="px-3.5 py-2.5">
+                      Party
+                    </th>
+                    <th scope="col" className="px-3.5 py-2.5">
+                      Social Group
+                    </th>
+                    <th scope="col" className="px-3.5 py-2.5 text-right">
+                      Guests
+                    </th>
+                    <th scope="col" className="px-3.5 py-2.5 text-right">
+                      WC Buffers
+                    </th>
+                    <th scope="col" className="px-3.5 py-2.5 text-right">
+                      Seat Cost
+                    </th>
+                    <th scope="col" className="px-3.5 py-2.5">
+                      Constraints &amp; Feuds
+                    </th>
+                    <th scope="col" className="px-3.5 py-2.5">
+                      Assigned Table
+                    </th>
+                    <th scope="col" className="px-3.5 py-2.5 text-right">
+                      Floorplan
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {filteredParties.map((party) => {
+                    const style = getGroupStyle(party.group);
+                    const tid = assignments[party.partyId];
+                    const table = tid ? tablesById.get(tid) : undefined;
+                    return (
+                      <tr key={party.partyId} className="hover:bg-[#faf8f2]">
+                        <td className="px-3.5 py-2.5">
+                          <div className="font-semibold text-[#0d2824]">
+                            {party.name}
+                          </div>
+                          <div className="font-mono text-[10px] text-[var(--ink-secondary)]">
+                            {party.partyId}
+                          </div>
+                        </td>
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style.bg} ${style.text} ${style.border}`}
+                          >
+                            {style.short}
+                          </span>
+                        </td>
+                        <td className="px-3.5 py-2.5 text-right font-mono">
+                          {party.size}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-right font-mono">
+                          {party.wheelchairs > 0
+                            ? `+${party.wheelchairs}`
+                            : "0"}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-right font-mono font-bold text-[#0d2824]">
+                          {partySeatCost(party)}
+                        </td>
+                        <td className="px-3.5 py-2.5">
+                          <PartyConstraintBadges
+                            party={party}
+                            partiesById={partiesById}
+                            showPinnedTableId
+                          />
+                        </td>
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
+                          {table ? (
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-bold text-[#0d2824]">
+                                {table.tableId}
+                              </span>
+                              <ThermalZoneBadge table={table} />
+                            </div>
+                          ) : (
+                            <span className="text-[var(--ink-secondary)]">
+                              Unseated
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
+                          {table ? (
+                            <Link
+                              href={`/?table=${table.tableId}`}
+                              className="tactile-btn inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0d2824] hover:bg-[#fef5e2] hover:border-[#c27d18]"
+                            >
+                              View on Hall
+                              <ArrowUpRight className="h-3 w-3" />
+                            </Link>
+                          ) : (
+                            <span className="text-[var(--ink-secondary)]">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-      {/* Results Count */}
-      <div className="text-xs text-stone-600 px-1 tabular-nums">
-        Showing <strong>{filteredParties.length}</strong> parties (
-        {filteredParties.reduce((s, p) => s + p.size, 0)} guests ·{" "}
-        {filteredParties.reduce((s, p) => s + partySeatCost(p), 0)} Seat Cost)
-      </div>
-
-      {filteredParties.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-8 text-center space-y-2.5">
-          <p className="text-sm font-semibold text-stone-800">
-            No matching parties found
-          </p>
-          <p className="text-xs text-stone-500">
-            {!activePlan && quickFilter === "DRAUGHT"
-              ? "Run an Initial Solve first to check which parties landed near entrance draught zones."
-              : "Try clearing the search query or switching back to All parties."}
-          </p>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="tactile-btn rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
-          >
-            Reset Filters
-          </button>
-        </div>
-      ) : (
-        <>
-          {/* Desktop Table */}
-          <div className="hidden md:block rounded-2xl border border-[var(--border-subtle)] bg-white overflow-x-auto">
-            <table className="w-full text-left text-xs tabular-nums">
-              <thead className="bg-stone-50 border-b border-stone-200 text-[11px] font-semibold text-stone-600">
-                <tr>
-                  <th scope="col" className="px-3 py-2.5">
-                    Party
-                  </th>
-                  <th scope="col" className="px-3 py-2.5">
-                    Social group
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-right">
-                    Guests
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-right">
-                    WC Buffers
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-right">
-                    Seat Cost
-                  </th>
-                  <th scope="col" className="px-3 py-2.5">
-                    Constraints &amp; Feuds
-                  </th>
-                  <th scope="col" className="px-3 py-2.5">
-                    Assigned table
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-right">
-                    Floorplan
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {filteredParties.map((party) => {
-                  const style = getGroupStyle(party.group);
-                  const tid = assignments[party.partyId];
-                  const table = tid ? tablesById.get(tid) : undefined;
-                  return (
-                    <tr key={party.partyId} className="hover:bg-stone-50/80">
-                      <td className="px-3 py-2.5">
-                        <div className="font-semibold text-stone-900">
+            {/* Mobile Card List */}
+            <div className="md:hidden space-y-2.5">
+              {filteredParties.map((party) => {
+                const style = getGroupStyle(party.group);
+                const tid = assignments[party.partyId];
+                const table = tid ? tablesById.get(tid) : undefined;
+                return (
+                  <div
+                    key={party.partyId}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-white p-3.5 space-y-2 text-xs tabular-nums"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-[#0d2824]">
                           {party.name}
                         </div>
-                        <div className="font-mono text-[10px] text-stone-500">
-                          {party.partyId}
+                        <div className="font-mono text-[10px] text-[var(--ink-secondary)]">
+                          {party.partyId} · {party.size}g
+                          {party.wheelchairs > 0
+                            ? ` + ${party.wheelchairs}w`
+                            : ""}{" "}
+                          = {partySeatCost(party)} Seat Cost
                         </div>
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style.bg} ${style.text} ${style.border}`}
-                        >
-                          {style.short}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono">
-                        {party.size}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono">
-                        {party.wheelchairs > 0 ? `+${party.wheelchairs}` : "0"}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold">
-                        {partySeatCost(party)}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <PartyConstraintBadges
-                          party={party}
-                          partiesById={partiesById}
-                          showPinnedTableId
-                        />
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap">
-                        {table ? (
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-bold text-stone-900">
-                              {table.tableId}
-                            </span>
-                            <ThermalZoneBadge table={table} />
-                          </div>
-                        ) : (
-                          <span className="text-stone-400">Unseated</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                        {table ? (
-                          <Link
-                            href={`/?table=${table.tableId}`}
-                            className="tactile-btn inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-800 hover:bg-amber-50 hover:border-amber-300"
-                          >
-                            View on Hall
-                            <ArrowUpRight className="h-3 w-3" />
-                          </Link>
-                        ) : (
-                          <span className="text-stone-400">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile Card List */}
-          <div className="md:hidden space-y-2.5">
-            {filteredParties.map((party) => {
-              const style = getGroupStyle(party.group);
-              const tid = assignments[party.partyId];
-              const table = tid ? tablesById.get(tid) : undefined;
-              return (
-                <div
-                  key={party.partyId}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-white p-3.5 space-y-2 text-xs tabular-nums"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-bold text-stone-900">
-                        {party.name}
                       </div>
-                      <div className="font-mono text-[10px] text-stone-500">
-                        {party.partyId} · {party.size}g
-                        {party.wheelchairs > 0 ? ` + ${party.wheelchairs}w` : ""}{" "}
-                        = {partySeatCost(party)} Seat Cost
-                      </div>
-                    </div>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style.bg} ${style.text} ${style.border}`}
-                    >
-                      {style.short}
-                    </span>
-                  </div>
-
-                  <PartyConstraintBadges
-                    party={party}
-                    partiesById={partiesById}
-                    showPinnedTableId
-                  />
-
-                  <div className="flex items-center justify-between pt-2 border-t border-stone-100">
-                    {table ? (
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-semibold text-stone-800">
-                          {table.tableId}
-                        </span>
-                        <ThermalZoneBadge table={table} />
-                      </div>
-                    ) : (
-                      <span className="font-mono text-stone-500">
-                        Unseated
-                      </span>
-                    )}
-                    {table && (
-                      <Link
-                        href={`/?table=${table.tableId}`}
-                        className="tactile-btn inline-flex items-center gap-1 rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-white"
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style.bg} ${style.text} ${style.border}`}
                       >
-                        Locate
-                        <ArrowUpRight className="h-3 w-3" />
-                      </Link>
-                    )}
+                        {style.short}
+                      </span>
+                    </div>
+
+                    <PartyConstraintBadges
+                      party={party}
+                      partiesById={partiesById}
+                      showPinnedTableId
+                    />
+
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
+                      {table ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-semibold text-[#0d2824]">
+                            {table.tableId}
+                          </span>
+                          <ThermalZoneBadge table={table} />
+                        </div>
+                      ) : (
+                        <span className="font-mono text-[var(--ink-secondary)]">
+                          Unseated
+                        </span>
+                      )}
+                      {table && (
+                        <Link
+                          href={`/?table=${table.tableId}`}
+                          className="tactile-btn inline-flex items-center gap-1 rounded-lg bg-[#0d2824] px-2.5 py-1 text-[11px] font-semibold text-[#f6f3ec]"
+                        >
+                          Locate
+                          <ArrowUpRight className="h-3 w-3 text-[#e3b65b]" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

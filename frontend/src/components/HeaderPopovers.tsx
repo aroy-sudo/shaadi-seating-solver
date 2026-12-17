@@ -9,31 +9,31 @@ import { STRATEGY_META } from "@/lib/theme";
 const DEMO_STEPS = [
   {
     step: "1",
-    title: "Inspect Hall & Hard Rules",
+    title: "Inspect the Top-View Wedding Hall",
     href: "/",
     detail:
-      "Toggle Thermal, Accessibility, and Feud lenses on the 400-guest floorplan. Verify 0 violations and Rajesh vs. Vikram uncles separated.",
+      "Click Table T05 to see Dada & Dadi and Nana & Nani seated warm beside the Mandap, verify 0 violations, or spotlight separated uncles Rajesh vs. Vikram.",
   },
   {
     step: "2",
-    title: "Compare Strategy Trade-offs",
+    title: "Switch Strategy Profiles Live",
     href: "/strategies",
     detail:
-      "Switch between Warmth First, Family First, and Balanced Harmony, or test preset priority weights and inspect AWS Step Functions timings.",
+      "Switch between Balanced Harmony, Warmth First, and Family Cohesion in the left rail to watch thermal coverage and family clustering shift instantly.",
   },
   {
     step: "3",
     title: "Trigger Late-RSVP Chaos",
     href: "/simulator",
     detail:
-      "Run a 1-click disaster preset (e.g. Chacha's +4 Guests + Feud) and compare minimal-disruption patching against a full Balanced solve.",
+      "Fire Chacha's +4 Guests & Feud preset and watch AWS Step Functions isolate repairs to just a few seats instead of re-shuffling the whole 400-guest hall.",
   },
   {
     step: "4",
-    title: "Audit Moves & Party Roster",
+    title: "Audit Roster & Print Cards",
     href: "/guests",
     detail:
-      "Inspect relocation arrows on the hall or search any party in the roster and jump straight to its assigned table.",
+      "Search any guest family, inspect wheelchair buffer allocations, or export coordinator table cards and CSV manifests directly.",
   },
 ];
 
@@ -90,62 +90,69 @@ export function TelemetryPopover({
     <div
       role="dialog"
       aria-label="AWS Step Functions Execution"
-      className="popover-enter fixed inset-x-3 top-14 sm:inset-x-auto sm:absolute sm:right-0 sm:top-11 sm:w-96 z-50 rounded-xl border border-stone-200 bg-white p-4 shadow-xl text-xs overscroll-contain"
+      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[264px] lg:top-auto lg:bottom-4 lg:w-[380px] z-50 rounded-xl border border-[var(--border-subtle)] bg-white p-4 text-xs text-[var(--ink-primary)] shadow-[0_14px_34px_-6px_rgba(24,20,18,0.22)] overscroll-contain"
     >
-      <div className="flex items-center justify-between mb-2">
-        <span className="font-semibold text-stone-900">
+      <div className="flex items-center justify-between mb-3">
+        <span className="font-semibold text-[var(--ink-primary)]">
           AWS Step Functions Execution
         </span>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close telemetry panel"
-          className="tactile-btn rounded p-1 text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+          className="tactile-btn rounded-md p-1 text-[var(--ink-secondary)] hover:bg-[#f2ede4] hover:text-[var(--ink-primary)]"
         >
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
-      <div className="mb-2.5 flex items-center gap-2">
+
+      <div className="mb-3">
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
             mockMode
-              ? "bg-amber-100 text-amber-900"
-              : "bg-emerald-100 text-emerald-900"
+              ? "bg-[#fef5e2] text-[#8a5105] border border-[#f2d69f]"
+              : "bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]"
           }`}
         >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              mockMode ? "bg-[#c27812]" : "bg-[#047857]"
+            }`}
+          />
           {mockMode
-            ? "Simulated Step Functions (Mock Mode)"
-            : "Live API Gateway + Step Functions"}
+            ? "Mock Sandbox (Client Simulation)"
+            : "Live AWS API Gateway + Step Functions"}
         </span>
       </div>
+
       {job ? (
-        <div className="space-y-2.5">
-          <div className="rounded-lg bg-stone-50 p-2.5 font-mono text-[11px] space-y-1 border border-stone-200/80">
+        <div className="space-y-3">
+          <div className="rounded-lg bg-[#faf7f2] p-3 font-mono text-[11px] space-y-1.5 border border-[var(--border-subtle)]">
             <div className="flex justify-between gap-2">
-              <span className="text-stone-500">Job ID</span>
-              <span className="text-stone-900 truncate max-w-[190px]">
+              <span className="text-[var(--ink-secondary)]">Job ID</span>
+              <span className="text-[var(--ink-primary)] truncate max-w-[210px]">
                 {job.jobId}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-stone-500">Mode / Strategy</span>
-              <span className="text-stone-900 truncate">
+              <span className="text-[var(--ink-secondary)]">Mode / Plan</span>
+              <span className="text-[var(--ink-primary)] truncate">
                 {job.mode} ·{" "}
                 {STRATEGY_META[job.selectedStrategy]?.title ??
                   job.selectedStrategy}
               </span>
             </div>
-            <div className="pt-1 border-t border-stone-200 flex items-center justify-between gap-2">
-              <span className="truncate text-stone-600">
+            <div className="pt-1.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+              <span className="truncate text-[var(--ink-secondary)]">
                 {job.executionArn}
               </span>
               <button
                 type="button"
                 onClick={() => void copyExecutionArn()}
-                className="tactile-btn inline-flex shrink-0 items-center gap-1 rounded bg-white border border-stone-200 px-1.5 py-0.5 text-[10px] hover:bg-stone-100"
+                className="tactile-btn inline-flex shrink-0 items-center gap-1 rounded bg-white border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-sans font-medium text-[var(--ink-primary)] hover:bg-[#f2ede4]"
               >
                 {copiedArn ? (
-                  <Check className="h-3 w-3 text-emerald-600" />
+                  <Check className="h-3 w-3 text-[#047857]" />
                 ) : (
                   <Copy className="h-3 w-3" />
                 )}
@@ -153,37 +160,38 @@ export function TelemetryPopover({
               </button>
             </div>
           </div>
-          <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
-            <div className="rounded-lg bg-stone-50 p-1.5 border border-stone-200/70">
-              <div className="text-[10px] text-stone-500">Validate</div>
-              <div className="font-mono font-semibold">
+
+          <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
+            <div className="rounded-lg bg-[#faf7f2] p-2 border border-[var(--border-subtle)]">
+              <div className="text-[10px] text-[var(--ink-secondary)]">Validate</div>
+              <div className="font-mono font-semibold mt-0.5">
                 {job.timingsMs.validate}ms
               </div>
             </div>
-            <div className="rounded-lg bg-stone-50 p-1.5 border border-stone-200/70">
-              <div className="text-[10px] text-stone-500">Solve</div>
-              <div className="font-mono font-semibold">
+            <div className="rounded-lg bg-[#faf7f2] p-2 border border-[var(--border-subtle)]">
+              <div className="text-[10px] text-[var(--ink-secondary)]">Solve</div>
+              <div className="font-mono font-semibold mt-0.5">
                 {job.timingsMs.solve}ms
               </div>
             </div>
-            <div className="rounded-lg bg-stone-50 p-1.5 border border-stone-200/70">
-              <div className="text-[10px] text-stone-500">Evaluate</div>
-              <div className="font-mono font-semibold">
+            <div className="rounded-lg bg-[#faf7f2] p-2 border border-[var(--border-subtle)]">
+              <div className="text-[10px] text-[var(--ink-secondary)]">Evaluate</div>
+              <div className="font-mono font-semibold mt-0.5">
                 {job.timingsMs.evaluate}ms
               </div>
             </div>
-            <div className="rounded-lg bg-amber-50 p-1.5 border border-amber-200/80">
-              <div className="text-[10px] text-amber-800">Total</div>
-              <div className="font-mono font-semibold text-amber-900">
+            <div className="rounded-lg bg-[#fef5e2] p-2 border border-[#f2d69f]">
+              <div className="text-[10px] text-[#8a5105]">Total</div>
+              <div className="font-mono font-semibold text-[#8a5105] mt-0.5">
                 {job.timingsMs.total}ms
               </div>
             </div>
           </div>
         </div>
       ) : (
-        <p className="text-stone-600">
-          Event is seeded with 0 active jobs. Run an Initial Solve to inspect
-          Step Functions timings.
+        <p className="text-[var(--ink-secondary)] leading-relaxed">
+          Event is seeded with 0 active jobs. Run an Initial Solve to inspect Step
+          Functions timings.
         </p>
       )}
     </div>
@@ -195,40 +203,37 @@ export function DemoGuidePopover({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-label="Judge Demo Walkthrough"
-      className="popover-enter fixed inset-x-3 top-14 sm:inset-x-auto sm:absolute sm:right-0 sm:top-11 sm:w-96 z-50 rounded-xl border border-stone-200 bg-white p-4 shadow-xl text-xs overscroll-contain max-h-[80vh] overflow-y-auto"
+      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[264px] lg:top-auto lg:bottom-4 lg:w-[390px] z-50 rounded-xl border border-[var(--border-subtle)] bg-white p-4 text-xs text-[var(--ink-primary)] shadow-[0_14px_34px_-6px_rgba(24,20,18,0.22)] overscroll-contain max-h-[80vh] overflow-y-auto"
     >
-      <div className="flex items-center justify-between mb-2.5">
-        <span className="font-semibold text-stone-900">
-          Judge Demo Walkthrough (&lt;3 min)
+      <div className="flex items-center justify-between mb-3">
+        <span className="font-semibold text-[var(--ink-primary)]">
+          3-Minute Hackathon Demo Script
         </span>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close demo guide"
-          className="tactile-btn rounded p-1 text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+          className="tactile-btn rounded-md p-1 text-[var(--ink-secondary)] hover:bg-[#f2ede4] hover:text-[var(--ink-primary)]"
         >
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
-      <ol className="space-y-2">
+      <ol className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-lg overflow-hidden">
         {DEMO_STEPS.map((item) => (
-          <li
-            key={item.step}
-            className="rounded-lg border border-stone-200/80 bg-stone-50/80 p-2.5"
-          >
-            <div className="flex items-center justify-between gap-2 mb-0.5">
-              <span className="font-semibold text-stone-900">
+          <li key={item.step} className="bg-[#fffdf9] p-3">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="font-semibold text-[var(--ink-primary)]">
                 {item.step}. {item.title}
               </span>
               <Link
                 href={item.href}
                 onClick={onClose}
-                className="text-[11px] font-semibold text-amber-700 hover:underline"
+                className="text-[11px] font-semibold text-[#b36808] hover:underline shrink-0"
               >
-                Open
+                Open →
               </Link>
             </div>
-            <p className="text-[11px] text-stone-600 leading-relaxed">
+            <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">
               {item.detail}
             </p>
           </li>

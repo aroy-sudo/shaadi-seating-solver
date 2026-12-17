@@ -79,21 +79,20 @@ export default function SimulatorPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col">
+      <div className="border-b border-[var(--border-subtle)] bg-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-stone-900">
+          <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#0d2824]">
             Late-RSVP Chaos Simulator
           </h1>
-          <p className="text-xs sm:text-sm text-stone-600 max-w-2xl">
-            Inject last-minute guests, sudden wheelchair needs, or newly
-            discovered family feuds and watch AWS Step Functions repair seating
-            with minimal hall disruption.
+          <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-0.5 max-w-2xl">
+            Inject last-minute families, sudden wheelchair requests, or new
+            feuds and inspect minimal-disruption repair moves on the hall.
           </p>
         </div>
         <Link
           href={selectedTableId ? `/?table=${selectedTableId}` : "/"}
-          className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+          className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[#f8f5ee] px-3 py-1.5 text-xs font-semibold text-[#0d2824] hover:bg-[#ece6da]"
         >
           <span>Open Full Inspector</span>
           <ArrowRight className="h-3.5 w-3.5" />
@@ -101,9 +100,9 @@ export default function SimulatorPage() {
       </div>
 
       {isPatchReady && activeJob && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* Left: Live Floorplan locked on Move-Diff Overlay */}
-          <div className="lg:col-span-7 space-y-3">
+        <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* Left: Top-View Hall Locked on Move-Diff Overlay */}
+          <div className="xl:col-span-7 space-y-3">
             <BanquetFloorplan
               event={event}
               assignments={activePlan?.assignments ?? {}}
@@ -121,11 +120,11 @@ export default function SimulatorPage() {
             {selectedTableId && (
               <div className="rounded-xl border border-[var(--border-subtle)] bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div>
-                  <span className="font-bold text-stone-900">
+                  <span className="font-bold text-[#0d2824]">
                     {selectedTableId}
                   </span>{" "}
-                  <span className="text-stone-600">
-                    currently seats {selectedTableParties.length} part
+                  <span className="text-[var(--ink-secondary)]">
+                    seats {selectedTableParties.length} part
                     {selectedTableParties.length === 1 ? "y" : "ies"}:{" "}
                     {selectedTableParties.map((p) => p.name).join(", ") ||
                       "Empty"}
@@ -133,7 +132,7 @@ export default function SimulatorPage() {
                 </div>
                 <Link
                   href={`/?table=${encodeURIComponent(selectedTableId)}`}
-                  className="font-semibold text-amber-700 hover:underline shrink-0"
+                  className="font-semibold text-[#8a5105] hover:underline shrink-0"
                 >
                   Inspect {selectedTableId} →
                 </Link>
@@ -141,34 +140,34 @@ export default function SimulatorPage() {
             )}
           </div>
 
-          {/* Right: Disaster Presets + Custom Builder + Patch Audit */}
-          <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
+          {/* Right: 1-Click Presets + Custom Builder + Patch Audit */}
+          <div className="xl:col-span-5 space-y-4">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
               <div className="flex items-center gap-2">
-                <Zap className="h-4 w-4 text-amber-600" />
-                <h2 className="text-sm font-bold text-stone-900">
-                  1-Click Hackathon Chaos Presets
+                <Zap className="h-4 w-4 text-[#c27d18]" />
+                <h2 className="text-sm font-bold text-[#0d2824]">
+                  1-Click Chaos Presets
                 </h2>
               </div>
 
-              <div className="space-y-2">
+              <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] overflow-hidden">
                 {CHAOS_PRESETS.map((preset) => (
                   <button
                     key={preset.id}
                     type="button"
                     disabled={isPolling}
                     onClick={() => void handlePreset(preset.id)}
-                    className="tactile-btn w-full text-left rounded-xl border border-stone-200 bg-stone-50/70 p-3 hover:border-amber-400 hover:bg-amber-50/60 disabled:opacity-50"
+                    className="tactile-btn w-full text-left bg-[#fffdf9] p-3 hover:bg-[#fef5e2] disabled:opacity-50"
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-xs font-bold text-stone-900">
+                      <span className="text-xs font-bold text-[#0d2824]">
                         {preset.title}
                       </span>
-                      <span className="shrink-0 rounded-full bg-stone-900 px-2 py-0.5 text-[10px] font-semibold text-white">
+                      <span className="shrink-0 rounded-full bg-[#0d2824] px-2 py-0.5 text-[10px] font-semibold text-[#e3b65b]">
                         {preset.badge}
                       </span>
                     </div>
-                    <p className="text-[11px] text-stone-600 leading-relaxed">
+                    <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">
                       {preset.subtitle}
                     </p>
                   </button>
@@ -187,16 +186,16 @@ export default function SimulatorPage() {
             />
 
             {lateRsvpDiff && (
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-stone-900">
+                  <h2 className="text-sm font-bold text-[#0d2824]">
                     Late-RSVP Patch &amp; Escalation Audit
                   </h2>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       lateRsvpDiff.escalationTriggered
-                        ? "bg-amber-100 text-amber-900"
-                        : "bg-emerald-100 text-emerald-900"
+                        ? "bg-[#fef5e2] text-[#8a5105] border border-[#efd29a]"
+                        : "bg-[#e8f7f0] text-[#047857] border border-[#a7e2c8]"
                     }`}
                   >
                     {lateRsvpDiff.escalationTriggered
@@ -205,34 +204,36 @@ export default function SimulatorPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
-                  <div className="rounded-xl bg-stone-50 p-2 border border-stone-200/70">
-                    <div className="text-[10px] text-stone-500">New seated</div>
-                    <div className="font-mono font-bold text-emerald-700">
+                <div className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[#f8f5ee] text-center text-xs tabular-nums">
+                  <div className="p-2.5">
+                    <div className="text-[11px] text-[var(--ink-secondary)]">
+                      New seated
+                    </div>
+                    <div className="font-mono font-bold text-[#047857] mt-0.5">
                       +{lateRsvpDiff.newGuestsSeated}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-stone-50 p-2 border border-stone-200/70">
-                    <div className="text-[10px] text-stone-500">
+                  <div className="p-2.5">
+                    <div className="text-[11px] text-[var(--ink-secondary)]">
                       Parties moved
                     </div>
-                    <div className="font-mono font-bold text-stone-900">
+                    <div className="font-mono font-bold text-[#0d2824] mt-0.5">
                       {lateRsvpDiff.existingPartiesMoved}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-stone-50 p-2 border border-stone-200/70">
-                    <div className="text-[10px] text-stone-500">
+                  <div className="p-2.5">
+                    <div className="text-[11px] text-[var(--ink-secondary)]">
                       Guests moved
                     </div>
-                    <div className="font-mono font-bold text-stone-900">
+                    <div className="font-mono font-bold text-[#0d2824] mt-0.5">
                       {lateRsvpDiff.existingGuestsMoved}
                     </div>
                   </div>
                 </div>
 
                 {disruptionComparison && (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs text-emerald-950 flex items-start gap-2 tabular-nums">
-                    <Flame className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
+                  <div className="rounded-lg border border-[#a7e2c8] bg-[#e8f7f0] px-3 py-2 text-xs text-[#064e3b] flex items-start gap-2 tabular-nums">
+                    <Flame className="h-4 w-4 text-[#047857] shrink-0 mt-0.5" />
                     <p>
                       <strong>Minimal disruption proof:</strong> Smart patch
                       moved{" "}
@@ -250,9 +251,9 @@ export default function SimulatorPage() {
                   </div>
                 )}
 
-                <div className="space-y-1.5 max-h-60 overflow-y-auto overscroll-contain">
+                <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] max-h-60 overflow-y-auto overscroll-contain">
                   {lateRsvpDiff.moves.length === 0 ? (
-                    <p className="text-xs text-stone-500">
+                    <p className="p-3 text-xs text-[var(--ink-secondary)]">
                       Zero existing parties displaced.
                     </p>
                   ) : (
@@ -268,24 +269,24 @@ export default function SimulatorPage() {
                             );
                             setSelectedTableId(move.toTableId);
                           }}
-                          className={`tactile-btn w-full text-left rounded-xl border px-3 py-2 text-xs ${
+                          className={`tactile-btn w-full text-left px-3 py-2.5 text-xs ${
                             active
-                              ? "border-amber-400 bg-amber-50"
-                              : "border-stone-200 bg-stone-50/60 hover:bg-stone-100"
+                              ? "bg-[#fef5e2]"
+                              : "bg-white hover:bg-[#f8f5ee]"
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2 font-semibold text-stone-900">
+                          <div className="flex items-center justify-between gap-2 font-semibold text-[#0d2824]">
                             <span className="truncate">
                               {move.partyName}{" "}
-                              <span className="font-mono text-[10px] text-stone-500">
+                              <span className="font-mono text-[10px] text-[var(--ink-secondary)]">
                                 ({move.size}g)
                               </span>
                             </span>
-                            <span className="font-mono tabular-nums text-[11px] shrink-0 text-emerald-700">
+                            <span className="font-mono tabular-nums text-[11px] shrink-0 text-[#047857]">
                               {move.fromTableId} → {move.toTableId}
                             </span>
                           </div>
-                          <p className="text-[11px] text-stone-600 mt-0.5">
+                          <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5">
                             {move.reason}
                           </p>
                         </button>

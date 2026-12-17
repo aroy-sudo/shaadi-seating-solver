@@ -22,12 +22,12 @@ export function ThermalZoneBadge({
   const zoneStyle = ZONE_STYLES[table.zone];
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${zoneStyle.badgeClass}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${zoneStyle.badgeClass}`}
     >
       {table.zone === "WARM_HEATER" ? (
-        <Flame className="h-2.5 w-2.5" />
+        <Flame className="h-3 w-3" />
       ) : table.zone === "DRAUGHT" ? (
-        <Snowflake className="h-2.5 w-2.5" />
+        <Snowflake className="h-3 w-3" />
       ) : null}
       <span>
         {zoneStyle.label}
@@ -47,26 +47,26 @@ export function PartyConstraintBadges({
   showPinnedTableId?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1.5">
       {party.vip && (
-        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#fef5e2] border border-[#efd29a] px-2 py-0.5 text-[11px] font-semibold text-[#8a5105]">
           <Sparkles className="h-2.5 w-2.5" />
           VIP
         </span>
       )}
       {party.elders > 0 && (
-        <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-700">
+        <span className="rounded-full bg-[#ece6da] border border-[#d6cdbd] px-2 py-0.5 text-[11px] font-medium text-[#3b423e]">
           {party.elders} elder{party.elders > 1 ? "s" : ""}
         </span>
       )}
       {party.wheelchairs > 0 && (
-        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">
-          <Accessibility className="h-2.5 w-2.5" />
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f7f0] border border-[#a7e2c8] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">
+          <Accessibility className="h-3 w-3" />
           +{party.wheelchairs} Wheelchair Buffer
         </span>
       )}
       {party.pinnedTableId && (
-        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#c27d18] px-2 py-0.5 text-[11px] font-semibold text-white">
           <Lock className="h-2.5 w-2.5" />
           {showPinnedTableId ? `Pinned ${party.pinnedTableId}` : "Pinned"}
         </span>
@@ -74,7 +74,7 @@ export function PartyConstraintBadges({
       {party.mustAvoid.map((id) => (
         <span
           key={id}
-          className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-medium text-rose-800"
+          className="inline-flex items-center gap-1 rounded-full bg-[#fae9ec] border border-[#e7bbc3] px-2 py-0.5 text-[11px] font-medium text-[#751d2d]"
         >
           <ShieldAlert className="h-2.5 w-2.5" />
           Avoids {partiesById.get(id)?.name ?? id}

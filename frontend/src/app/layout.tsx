@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { JetBrains_Mono, Manrope } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import { ShaadiProvider } from "@/context/ShaadiProvider";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const manrope = Manrope({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
@@ -30,9 +30,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${manrope.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="antialiased min-h-screen font-sans">
+      <body className="antialiased min-h-screen font-sans bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
         <ShaadiProvider>
           <AppShell>{children}</AppShell>
         </ShaadiProvider>

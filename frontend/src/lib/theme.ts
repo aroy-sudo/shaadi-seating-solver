@@ -6,16 +6,16 @@ export const ZONE_STYLES: Record<
   { label: string; badgeClass: string }
 > = {
   WARM_HEATER: {
-    label: "WARM HEATER",
-    badgeClass: "bg-amber-100 text-amber-900",
+    label: "Heater Zone",
+    badgeClass: "bg-[#fef5e2] text-[#8a5105] border border-[#efd29a]",
   },
   NEUTRAL: {
-    label: "NEUTRAL",
-    badgeClass: "bg-stone-100 text-stone-700",
+    label: "Neutral Zone",
+    badgeClass: "bg-[#ece6da] text-[#434c47] border border-[#d6cdbd]",
   },
   DRAUGHT: {
-    label: "DRAUGHT",
-    badgeClass: "bg-sky-100 text-sky-900",
+    label: "Draught Zone",
+    badgeClass: "bg-[#e7f4fb] text-[#0c5679] border border-[#b6ddf1]",
   },
 };
 
@@ -30,68 +30,68 @@ export interface GroupStyle {
 
 export const GROUP_STYLES: Record<string, GroupStyle> = {
   VIP_FAMILY: {
-    label: "VIP & Immediate Family",
+    label: "Immediate Family & VIP",
     short: "VIP",
-    color: "#d97706",
-    bg: "bg-amber-100",
-    text: "text-amber-900",
-    border: "border-amber-300",
+    color: "#c27d18",
+    bg: "bg-[#fef5e2]",
+    text: "text-[#8a5105]",
+    border: "border-[#efd29a]",
   },
   GROOM_FAMILY: {
     label: "Groom Family",
-    short: "Groom Fam",
-    color: "#0284c7",
-    bg: "bg-sky-100",
-    text: "text-sky-900",
-    border: "border-sky-300",
+    short: "Groom Side",
+    color: "#294c7a",
+    bg: "bg-[#eaf0f7]",
+    text: "text-[#1e3a5f]",
+    border: "border-[#bdd0e4]",
   },
   BRIDE_FAMILY: {
     label: "Bride Family",
-    short: "Bride Fam",
-    color: "#db2777",
-    bg: "bg-pink-100",
-    text: "text-pink-900",
-    border: "border-pink-300",
+    short: "Bride Side",
+    color: "#8e2638",
+    bg: "bg-[#fae9ec]",
+    text: "text-[#751d2d]",
+    border: "border-[#e7bbc3]",
   },
   GROOM_EXTENDED: {
     label: "Groom Extended",
-    short: "Groom Ext",
-    color: "#4f46e5",
-    bg: "bg-indigo-100",
-    text: "text-indigo-900",
-    border: "border-indigo-300",
+    short: "Groom Side",
+    color: "#365c8d",
+    bg: "bg-[#edf2f8]",
+    text: "text-[#254268]",
+    border: "border-[#c3d3e6]",
   },
   BRIDE_EXTENDED: {
     label: "Bride Extended",
-    short: "Bride Ext",
-    color: "#9333ea",
-    bg: "bg-purple-100",
-    text: "text-purple-900",
-    border: "border-purple-300",
+    short: "Bride Side",
+    color: "#a13b4d",
+    bg: "bg-[#fbecef]",
+    text: "text-[#7f2636]",
+    border: "border-[#ebc2ca]",
   },
   GROOM_FRIENDS: {
     label: "Groom Friends",
-    short: "Groom Friends",
-    color: "#0d9488",
-    bg: "bg-teal-100",
-    text: "text-teal-900",
-    border: "border-teal-300",
+    short: "Friends",
+    color: "#1b5e50",
+    bg: "bg-[#e7f3ef]",
+    text: "text-[#13463b]",
+    border: "border-[#b5d8cd]",
   },
   BRIDE_FRIENDS: {
     label: "Bride Friends",
-    short: "Bride Friends",
-    color: "#e11d48",
-    bg: "bg-rose-100",
-    text: "text-rose-900",
-    border: "border-rose-300",
+    short: "Friends",
+    color: "#1b5e50",
+    bg: "bg-[#e7f3ef]",
+    text: "text-[#13463b]",
+    border: "border-[#b5d8cd]",
   },
   COLLEAGUES: {
     label: "Colleagues & Work",
     short: "Colleagues",
-    color: "#475569",
-    bg: "bg-slate-100",
-    text: "text-slate-800",
-    border: "border-slate-300",
+    color: "#525e58",
+    bg: "bg-[#eef0ee]",
+    text: "text-[#38413c]",
+    border: "border-[#ccd1ce]",
   },
 };
 
@@ -100,12 +100,21 @@ export function getGroupStyle(group: string): GroupStyle {
     GROUP_STYLES[group] ?? {
       label: group.replace(/_/g, " "),
       short: group,
-      color: "#64748b",
-      bg: "bg-stone-100",
-      text: "text-stone-800",
-      border: "border-stone-300",
+      color: "#525e58",
+      bg: "bg-[#ece6da]",
+      text: "text-[#38413c]",
+      border: "border-[#d6cdbd]",
     }
   );
+}
+
+/** 4 cohesive heritage wedding tones for the clean top-view Family Sides lens. */
+export function getMacroSideColor(group: string): string {
+  if (group === "VIP_FAMILY") return "#c27d18"; // Antique Gold
+  if (group === "GROOM_FAMILY" || group === "GROOM_EXTENDED") return "#294c7a"; // Royal Slate Navy
+  if (group === "BRIDE_FAMILY" || group === "BRIDE_EXTENDED") return "#8e2638"; // Regal Burgundy
+  if (group === "GROOM_FRIENDS" || group === "BRIDE_FRIENDS") return "#1b5e50"; // Deep Emerald Sage
+  return "#5e6862"; // Warm Pewter Slate
 }
 
 export const STRATEGY_META: Record<
@@ -123,7 +132,7 @@ export const STRATEGY_META: Record<
     badge: "Thermal Max",
   },
   FAMILY_FIRST: {
-    title: "Family Cohesion First",
+    title: "Family Cohesion",
     subtitle: "Keeps extended family & friend squads tightly grouped together",
     badge: "Cluster Max",
   },
