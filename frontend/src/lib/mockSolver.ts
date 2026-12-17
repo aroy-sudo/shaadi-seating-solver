@@ -26,18 +26,77 @@ interface MockStore {
   event: ShaadiEvent;
   jobs: Record<string, MockJobEntry>;
   initialized: boolean;
+  dirty: boolean;
 }
 
+const SESSION_STORAGE_KEY = "shaadi-mock-store-v1";
 const clone = <T>(val: T): T => JSON.parse(JSON.stringify(val)) as T;
 
 const store: MockStore = {
   event: clone(SAMPLE_EVENT_400),
   jobs: {},
   initialized: false,
+  dirty: false,
 };
+
+function getStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function persistStore() {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        event: store.event,
+        jobs: store.jobs,
+        initialized: store.initialized,
+        dirty: store.dirty,
+      })
+    );
+  } catch {
+    // Ignore quota or serialization errors in restricted browsers
+  }
+}
+
+function hydrateFromSession(): boolean {
+  const storage = getStorage();
+  if (!storage) return false;
+  try {
+    const raw = storage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as Partial<MockStore>;
+    if (!parsed.event || !parsed.jobs) return false;
+    store.event = parsed.event;
+    store.jobs = parsed.jobs;
+    store.initialized = true;
+    store.dirty = Boolean(parsed.dirty);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function resetMockStoreForTests(opts?: { clearStorage?: boolean }) {
+  store.event = clone(SAMPLE_EVENT_400);
+  store.jobs = {};
+  store.initialized = false;
+  store.dirty = false;
+  if (opts?.clearStorage !== false) {
+    getStorage()?.removeItem(SESSION_STORAGE_KEY);
+  }
+}
 
 function ensureInitialized() {
   if (store.initialized) return;
+  if (hydrateFromSession()) return;
   const initialEvent = clone(SAMPLE_EVENT_400);
   const initialJob = clone(SAMPLE_JOB_RESULT);
   initialEvent.activeJobId = initialJob.jobId;
@@ -48,6 +107,8 @@ function ensureInitialized() {
     readyAtMs: 0,
   };
   store.initialized = true;
+  store.dirty = false;
+  persistStore();
 }
 
 export function seatCost(p: Party): number {
@@ -200,9 +261,13 @@ function scoreTableForParty(
   table: Table,
   membersByTable: Map<string, Set<string>>,
   partiesById: Map<string, Party>,
-  weights: { warmth: number; family: number; vip: number }
+  weights: { warmth: number; family: number; vip: number },
+  preferredTableId?: string
 ): number {
   let score = 0;
+  if (preferredTableId && preferredTableId === table.tableId) {
+    score += 180;
+  }
   const elderFactor = party.elders > 0 ? 1 + party.elders * 0.5 : 0.15;
   score += weights.warmth * table.warmthScore * elderFactor;
   if (party.elders > 0 && table.nearDraught) {
@@ -233,7 +298,8 @@ function scoreTableForParty(
 function greedySolve(
   event: ShaadiEvent,
   weights: { warmth: number; family: number; vip: number },
-  strategy: SolverStrategy
+  strategy: SolverStrategy,
+  baseAssignments?: Record<string, string>
 ): CandidatePlan {
   const partiesById = new Map(event.parties.map((p) => [p.partyId, p]));
   const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
@@ -277,7 +343,14 @@ function greedySolve(
       if (!canPlaceAtTable(party, table, usedByTable, membersByTable, partiesById)) {
         continue;
       }
-      const s = scoreTableForParty(party, table, membersByTable, partiesById, weights);
+      const s = scoreTableForParty(
+        party,
+        table,
+        membersByTable,
+        partiesById,
+        weights,
+        baseAssignments?.[party.partyId]
+      );
       if (s > bestScore) {
         bestScore = s;
         bestTable = table;
@@ -547,6 +620,60 @@ function patchFromBase(
   }
 
   const { metrics, hardViolations } = computeMetrics(event, assignments);
+
+  // If local 1-party eviction could not eliminate all hard violations, escalate to a full solve
+  // seeded to preserve as many baseline assignments as possible.
+  if (hardViolations > 0) {
+    const escalated = greedySolve(
+      event,
+      { warmth: 0.4, family: 0.4, vip: 0.2 },
+      "FULL_MIN_DISRUPTION",
+      baseAssignments
+    );
+    if (escalated.hardViolations === 0) {
+      const escMoves: MoveRecord[] = [];
+      let escExistingMoved = 0;
+      let escPartiesMoved = 0;
+      let escNewSeated = 0;
+      for (const p of event.parties) {
+        const newTid = escalated.assignments[p.partyId];
+        if (!newTid) continue;
+        if (addedPartyIds.has(p.partyId)) {
+          escNewSeated += p.size;
+          continue;
+        }
+        const oldTid = baseAssignments[p.partyId];
+        if (oldTid && oldTid !== newTid) {
+          escPartiesMoved += 1;
+          escExistingMoved += p.size;
+          escMoves.push({
+            partyId: p.partyId,
+            partyName: p.name,
+            size: p.size,
+            fromTableId: oldTid,
+            toTableId: newTid,
+            reason:
+              moveReasons.get(p.partyId) ??
+              "Escalated to FULL_MIN_DISRUPTION to satisfy all hard constraints",
+          });
+        }
+      }
+      return {
+        plan: {
+          ...escalated,
+          strategy: "FULL_MIN_DISRUPTION",
+        },
+        diff: {
+          newGuestsSeated: escNewSeated,
+          existingGuestsMoved: escExistingMoved,
+          existingPartiesMoved: escPartiesMoved,
+          escalationTriggered: true,
+          moves: escMoves,
+        },
+      };
+    }
+  }
+
   const escalationTriggered = existingPartiesMoved > 4 || hardViolations > 0;
   const strategy: SolverStrategy = escalationTriggered
     ? "FULL_MIN_DISRUPTION"
@@ -582,7 +709,10 @@ export async function mockSeedDemo(): Promise<ShaadiEvent> {
   store.event = clone(SAMPLE_EVENT_400);
   store.event.activeJobId = null;
   store.event.updatedAt = new Date().toISOString();
+  store.jobs = {};
   store.initialized = true;
+  store.dirty = false;
+  persistStore();
   return clone(store.event);
 }
 
@@ -638,9 +768,7 @@ export async function mockTriggerSolve(
 
   let finalJob: SeatingJob;
   const hasCustomWeights = Boolean(req.customWeights);
-  const isUnpatchedDemo =
-    store.event.parties.length === SAMPLE_EVENT_400.parties.length &&
-    !hasCustomWeights;
+  const isUnpatchedDemo = !store.dirty && !hasCustomWeights;
 
   if (isUnpatchedDemo) {
     finalJob = {
@@ -666,7 +794,7 @@ export async function mockTriggerSolve(
       eventId,
       jobId,
       mode: "INITIAL",
-      status: "SUCCEEDED",
+      status: best.hardViolations > 0 ? "FAILED" : "SUCCEEDED",
       executionArn,
       selectedStrategy: best.strategy,
       createdAt: now,
@@ -688,7 +816,10 @@ export async function mockTriggerSolve(
         `Custom solver weights applied (Warmth ${Math.round(weights.warmth * 100)}% / Family ${Math.round(weights.family * 100)}% / VIP ${Math.round(weights.vip * 100)}%).`,
         `${best.strategy} achieved ${best.metrics.eldersInWarmZonePct}% elders in warm zones and ${best.metrics.familyCohesionPct}% family cohesion.`,
       ],
-      errorMessage: null,
+      errorMessage:
+        best.hardViolations > 0
+          ? `Solver finished with ${best.hardViolations} hard constraint violation(s). Reset demo or adjust pins/capacity.`
+          : null,
     };
   }
 
@@ -699,6 +830,7 @@ export async function mockTriggerSolve(
     finalJob,
     readyAtMs: Date.now() + 1350,
   };
+  persistStore();
 
   return {
     eventId,
@@ -796,9 +928,15 @@ export async function mockTriggerRsvpPatch(
   const jobId = `job-${Date.now()}-rsvp`;
   const executionArn = `arn:aws:states:us-east-1:123456789012:execution:ShaadiSolverSM:${jobId}`;
   const now = new Date().toISOString();
-  nextEvent.activeJobId = jobId;
-  nextEvent.updatedAt = now;
-  store.event = nextEvent;
+  const patchFailed = patchPlan.hardViolations > 0;
+
+  // Keep event on last valid state if patch cannot satisfy 0 hard violations
+  if (!patchFailed) {
+    nextEvent.activeJobId = jobId;
+    nextEvent.updatedAt = now;
+    store.event = nextEvent;
+    store.dirty = true;
+  }
 
   const runningJob: SeatingJob = {
     eventId,
@@ -820,7 +958,7 @@ export async function mockTriggerRsvpPatch(
     eventId,
     jobId,
     mode: "LATE_RSVP",
-    status: "SUCCEEDED",
+    status: patchFailed ? "FAILED" : "SUCCEEDED",
     executionArn,
     selectedStrategy: patchPlan.strategy,
     createdAt: now,
@@ -836,14 +974,20 @@ export async function mockTriggerRsvpPatch(
       BALANCED: balancedPlan,
     },
     changeDiff: diff,
-    explanations: [
-      `Late RSVP patch applied: seated ${diff.newGuestsSeated} new guest(s) while moving only ${diff.existingPartiesMoved} existing part${diff.existingPartiesMoved === 1 ? "y" : "ies"} (${diff.existingGuestsMoved} guests).`,
-      diff.escalationTriggered
-        ? "Escalated from FAST_LOCAL_PATCH to FULL_MIN_DISRUPTION to guarantee 0 hard constraint violations."
-        : "Resolved via FAST_LOCAL_PATCH without triggering full-hall re-solve escalation.",
-      `Wheelchair compliance: ${patchPlan.metrics.wheelchairCompliancePct}% · Feud separation: ${patchPlan.metrics.feudsSeparatedPct}% · Elders in warm zone: ${patchPlan.metrics.eldersInWarmZonePct}%.`,
-    ],
-    errorMessage: null,
+    explanations: patchFailed
+      ? [
+          `Patch rejected: ${patchPlan.hardViolations} hard constraint violation(s) remain after escalation.`,
+        ]
+      : [
+          `Late RSVP patch applied: seated ${diff.newGuestsSeated} new guest(s) while moving only ${diff.existingPartiesMoved} existing part${diff.existingPartiesMoved === 1 ? "y" : "ies"} (${diff.existingGuestsMoved} guests).`,
+          diff.escalationTriggered
+            ? "Escalated from FAST_LOCAL_PATCH to FULL_MIN_DISRUPTION to guarantee 0 hard constraint violations."
+            : "Resolved via FAST_LOCAL_PATCH without triggering full-hall re-solve escalation.",
+          `Wheelchair compliance: ${patchPlan.metrics.wheelchairCompliancePct}% · Feud separation: ${patchPlan.metrics.feudsSeparatedPct}% · Elders in warm zone: ${patchPlan.metrics.eldersInWarmZonePct}%.`,
+        ],
+    errorMessage: patchFailed
+      ? "Cannot fit late RSVP without violating capacity, wheelchair accessibility, pinned table, or feud rules."
+      : null,
   };
 
   store.jobs[jobId] = {
@@ -851,6 +995,7 @@ export async function mockTriggerRsvpPatch(
     finalJob,
     readyAtMs: Date.now() + 1450,
   };
+  persistStore();
 
   return {
     eventId,

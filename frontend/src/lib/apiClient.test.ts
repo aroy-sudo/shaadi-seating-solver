@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  DEFAULT_EVENT_ID,
+  getEventState,
+  getJobStatus,
+  loadEventWithAutoSeed,
+  seedDemoEvent,
+  startRsvpPatchJob,
+  startSolveJob,
+} from "./apiClient";
+import { resetMockStoreForTests } from "./mockSolver";
+
+function createMemoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear: () => map.clear(),
+    getItem: (k: string) => map.get(k) ?? null,
+    key: (i: number) => Array.from(map.keys())[i] ?? null,
+    removeItem: (k: string) => {
+      map.delete(k);
+    },
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+    },
+  };
+}
+
+describe("Seam 1: apiClient + mockSolver lifecycle", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCK", "true");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
+    vi.stubGlobal("window", { sessionStorage: createMemoryStorage() });
+    resetMockStoreForTests();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("seedDemoEvent resets activeJob to null while preserving 400 guests across 45 tables", async () => {
+    const seeded = await seedDemoEvent();
+    expect(seeded.activeJobId).toBeNull();
+    expect(seeded.tables).toHaveLength(45);
+
+    const state = await getEventState(DEFAULT_EVENT_ID);
+    expect(state.activeJob).toBeNull();
+    expect(state.event.parties.reduce((sum, p) => sum + p.size, 0)).toBe(400);
+  });
+
+  it("re-solves mutated existing parties instead of returning stale SAMPLE_JOB_RESULT", async () => {
+    vi.useFakeTimers();
+    const initial = await getEventState(DEFAULT_EVENT_ID);
+    const baseJobId = initial.activeJob!.jobId;
+
+    // Pin P015 (currently at T02 in SAMPLE_JOB_RESULT) to T10
+    const patchAccepted = await startRsvpPatchJob(DEFAULT_EVENT_ID, {
+      baseJobId,
+      updatedParties: [{ partyId: "P015", pinnedTableId: "T10" }],
+    });
+    vi.advanceTimersByTime(2000);
+    await getJobStatus(DEFAULT_EVENT_ID, patchAccepted.jobId);
+
+    // Trigger INITIAL solve without customWeights — must honor P015 pinnedTableId = T10
+    const solveAccepted = await startSolveJob(DEFAULT_EVENT_ID, { mode: "INITIAL" });
+    vi.advanceTimersByTime(2000);
+    const solvedJob = await getJobStatus(DEFAULT_EVENT_ID, solveAccepted.jobId);
+
+    expect(solvedJob.status).toBe("SUCCEEDED");
+    expect(solvedJob.candidates.BALANCED.assignments["P015"]).toBe("T10");
+  });
+
+  it("transitions impossible over-capacity rsvp-patch jobs to FAILED with errorMessage", async () => {
+    vi.useFakeTimers();
+    const initial = await getEventState(DEFAULT_EVENT_ID);
+    const baseJobId = initial.activeJob!.jobId;
+
+    const patchAccepted = await startRsvpPatchJob(DEFAULT_EVENT_ID, {
+      baseJobId,
+      addedParties: [
+        {
+          partyId: "P999",
+          name: "Giant Impossible Wedding Bus",
+          size: 60,
+          elders: 0,
+          wheelchairs: 0,
+          group: "COLLEAGUES",
+          vip: false,
+          mustAvoid: [],
+          pinnedTableId: null,
+        },
+      ],
+    });
+
+    vi.advanceTimersByTime(2000);
+    const failedJob = await getJobStatus(DEFAULT_EVENT_ID, patchAccepted.jobId);
+
+    expect(failedJob.status).toBe("FAILED");
+    expect(failedJob.errorMessage).toBeTruthy();
+  });
+
+  it("persists mock mutations in sessionStorage across in-memory cache resets", async () => {
+    vi.useFakeTimers();
+    const initial = await getEventState(DEFAULT_EVENT_ID);
+
+    const patchAccepted = await startRsvpPatchJob(DEFAULT_EVENT_ID, {
+      baseJobId: initial.activeJob!.jobId,
+      addedParties: [
+        {
+          partyId: "P901",
+          name: "Session Persisted Family",
+          size: 3,
+          elders: 1,
+          wheelchairs: 0,
+          group: "GROOM_EXTENDED",
+          vip: false,
+          mustAvoid: [],
+          pinnedTableId: null,
+        },
+      ],
+    });
+    vi.advanceTimersByTime(2000);
+    await getJobStatus(DEFAULT_EVENT_ID, patchAccepted.jobId);
+
+    // Simulate page reload wiping JS memory while keeping sessionStorage
+    resetMockStoreForTests({ clearStorage: false });
+    const reloaded = await getEventState(DEFAULT_EVENT_ID);
+
+    expect(reloaded.event.parties.some((p) => p.partyId === "P901")).toBe(true);
+    expect(reloaded.activeJob?.jobId).toBe(patchAccepted.jobId);
+  });
+
+  it("loadEventWithAutoSeed auto-seeds once when live API returns 404 EVENT_NOT_FOUND", async () => {
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCK", "false");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.com");
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ error: "Event not found", code: "EVENT_NOT_FOUND" }),
+          { status: 404, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            eventId: DEFAULT_EVENT_ID,
+            name: "Rohan & Meera's Winter Wedding",
+            venue: { width: 1200, height: 800, stage: { x: 0, y: 0, width: 1, height: 1 }, heaters: [], draughtZones: [] },
+            tables: [],
+            parties: [],
+            activeJobId: null,
+            updatedAt: "2026-12-17T12:00:00Z",
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        )
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await loadEventWithAutoSeed(DEFAULT_EVENT_ID);
+    expect(res.event.eventId).toBe(DEFAULT_EVENT_ID);
+    expect(res.activeJob).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});

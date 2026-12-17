@@ -1,5 +1,20 @@
 import type { Metadata } from "next";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { AppShell } from "@/components/AppShell";
+import { ShaadiProvider } from "@/context/ShaadiProvider";
 import "./globals.css";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Shaadi Seating Solver — Winter Wedding Banquet Planner",
@@ -13,8 +28,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="antialiased min-h-screen">{children}</body>
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="antialiased min-h-screen font-sans">
+        <ShaadiProvider>
+          <AppShell>{children}</AppShell>
+        </ShaadiProvider>
+      </body>
     </html>
   );
 }

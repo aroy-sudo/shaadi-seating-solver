@@ -17,6 +17,20 @@ import {
 
 export const DEFAULT_EVENT_ID = "winter-wedding-demo-400";
 
+export class ApiRequestError extends Error {
+  status: number;
+  code: string;
+  details?: unknown;
+
+  constructor(message: string, status: number, code: string, details?: unknown) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
 export function isMockMode(): boolean {
   const flag = process.env.NEXT_PUBLIC_USE_MOCK;
   if (flag === "false") return false;
@@ -55,8 +69,13 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const errObj = parsed as Partial<ApiError> | null;
     const msg = errObj?.error || `HTTP ${res.status} calling ${path}`;
-    const code = errObj?.code ? ` [${errObj.code}]` : "";
-    throw new Error(`${msg}${code}`);
+    const code = errObj?.code || `HTTP_${res.status}`;
+    throw new ApiRequestError(
+      errObj?.code ? `${msg} [${errObj.code}]` : msg,
+      res.status,
+      code,
+      errObj?.details
+    );
   }
 
   return parsed as T;
@@ -79,6 +98,27 @@ export async function getEventState(
     return mockGetEvent(eventId);
   }
   return fetchJson<GetEventResponse>(`/events/${encodeURIComponent(eventId)}`);
+}
+
+/**
+ * Loads the event state and automatically seeds the canonical demo event once
+ * if Live AWS DynamoDB returns 404 EVENT_NOT_FOUND on first boot.
+ */
+export async function loadEventWithAutoSeed(
+  eventId: string = DEFAULT_EVENT_ID
+): Promise<GetEventResponse> {
+  try {
+    return await getEventState(eventId);
+  } catch (err) {
+    const isNotFound =
+      err instanceof ApiRequestError &&
+      (err.status === 404 || err.code === "EVENT_NOT_FOUND");
+    if (!isNotFound || isMockMode()) {
+      throw err;
+    }
+    const seeded = await seedDemoEvent();
+    return { event: seeded, activeJob: null };
+  }
 }
 
 export async function startSolveJob(
