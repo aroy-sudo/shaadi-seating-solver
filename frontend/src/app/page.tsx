@@ -480,8 +480,8 @@ function FloorplanWorkspace() {
         </div>
       )}
 
-      {/* Full-Width Breathable Layout: Wide Hall Canvas + Concise Context Panel */}
-      <div className="no-print p-2.5 sm:p-3 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_336px] gap-3 items-start">
+      {/* Full-Width Breathable Layout: Wide Hall Canvas + Spacious Docked Inspector */}
+      <div className="no-print p-2.5 sm:p-3 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_396px] gap-3 items-start max-w-[1600px] w-full mx-auto">
         <div className="min-w-0">
           <BanquetFloorplan
             event={event}
@@ -522,15 +522,15 @@ function FloorplanWorkspace() {
           )}
         </div>
 
-        {/* Clean Docked Right Card */}
+        {/* Clean Docked Right Card (Header Tabs & Table Title NEVER scroll away; fits viewport cleanly) */}
         <div
           ref={inspectorScrollRef}
-          className="xl:sticky xl:top-14 xl:max-h-[calc(100dvh-68px)] xl:overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-white"
+          className="xl:sticky xl:top-14 xl:h-[clamp(440px,calc(100dvh-148px),720px)] xl:flex xl:flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-white"
         >
           <div
             role="tablist"
             aria-label="Workspace Panel"
-            className="grid grid-cols-2 border-b border-[var(--border-subtle)] bg-[#f8f5ee]"
+            className="shrink-0 grid grid-cols-2 border-b border-[var(--border-subtle)] bg-[#f8f5ee]"
           >
             <button
               id="studio-tab-INSPECTOR"
@@ -572,6 +572,7 @@ function FloorplanWorkspace() {
             id="studio-panel-content"
             role="tabpanel"
             aria-labelledby={`studio-tab-${studioTab}`}
+            className="flex-1 min-h-0 flex flex-col overflow-hidden"
           >
             {studioTab === "INSPECTOR" ? (
               <TableInspector
@@ -591,7 +592,7 @@ function FloorplanWorkspace() {
                 description="Solve the initial layout to unlock 1-click surprise tests."
               />
             ) : (
-              <div className="p-3.5 space-y-3">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 space-y-3">
                 <ChaosPresetList
                   compact
                   isPolling={isPolling}

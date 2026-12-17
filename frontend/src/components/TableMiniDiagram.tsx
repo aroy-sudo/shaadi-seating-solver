@@ -66,10 +66,10 @@ export function TableMiniDiagram({
       : "#7a7367";
 
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-[var(--border-subtle)] bg-[#fbf9f4] p-3">
+    <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[#fbf9f4] p-2.5">
       <svg
         viewBox="-64 -64 128 128"
-        className="h-28 w-28 shrink-0 select-none"
+        className="h-20 w-20 shrink-0 select-none"
         role="img"
         aria-label={`Seat layout preview for ${table.label}`}
       >
@@ -172,40 +172,40 @@ export function TableMiniDiagram({
         </text>
       </svg>
 
-      <div className="min-w-0 flex-1 space-y-2 text-xs">
+      <div className="min-w-0 flex-1 space-y-1.5 text-xs">
         <div className="font-semibold text-[#0d2824]">
           {openCount > 0 ? (
             <span className="text-[#047857]">
-              {openCount} open chair{openCount === 1 ? "" : "s"} available
+              {openCount} open chair{openCount === 1 ? "" : "s"} left
             </span>
           ) : seatsUsed > table.capacity ? (
             <span className="text-[#b91c1c]">
-              Over capacity by {seatsUsed - table.capacity}
+              Over by {seatsUsed - table.capacity} chairs
             </span>
           ) : (
-            <span>Table full ({table.capacity} of {table.capacity} filled)</span>
+            <span>Table full ({table.capacity}/{table.capacity} chairs)</span>
           )}
         </div>
 
-        <div className="flex flex-wrap gap-1.5 text-[11px] text-[var(--ink-secondary)]">
-          <span className="inline-flex items-center gap-1 rounded bg-white border border-[var(--border-subtle)] px-1.5 py-0.5">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-secondary)]">
+          <span className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-sm bg-[#294c7a]" />
-            Family color = chair
+            Family color
           </span>
-          <span className="inline-flex items-center gap-1 rounded bg-white border border-[var(--border-subtle)] px-1.5 py-0.5">
+          <span className="inline-flex items-center gap-1">
             <span className="h-2 w-3 rounded-sm bg-[#10b981]" />
-            Green = Wheelchair Bay
+            Wheelchair
           </span>
           {openCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded bg-white border border-[var(--border-subtle)] px-1.5 py-0.5">
+            <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-sm bg-[#f1ece2] border border-[#c7bba7]" />
-              Empty
+              Open
             </span>
           )}
         </div>
 
         <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
-          Hover any family below to highlight their chairs around this table.
+          Hover a family below to highlight its chairs.
         </p>
       </div>
     </div>

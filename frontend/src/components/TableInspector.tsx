@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Accessibility,
   ArrowRight,
@@ -55,10 +55,12 @@ export function TableInspector({
   } = useShaadi();
   const [pinDrafts, setPinDrafts] = useState<Record<string, string>>({});
   const [hoveredPartyId, setHoveredPartyId] = useState<string | null>(null);
+  const partyListScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setPinDrafts({});
     setHoveredPartyId(null);
+    partyListScrollRef.current?.scrollTo({ top: 0 });
   }, [activeJob?.jobId, selectedTableId]);
 
   const partiesById = useMemo(
@@ -221,19 +223,24 @@ export function TableInspector({
   };
 
   return (
-    <div className="divide-y divide-[var(--border-subtle)]">
-      {/* Table Header & Occupancy Meter */}
-      <div className="p-4 sm:p-5 space-y-3">
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden divide-y divide-[var(--border-subtle)]">
+      {/* Sticky Table Summary & Compact Interactive Mini-Table */}
+      <div className="shrink-0 p-3.5 space-y-2.5 bg-white">
         <div className="flex items-start justify-between gap-2">
-          <div>
-            <h2 className="text-[17px] font-bold tracking-[-0.015em] text-[#0d2824]">
-              {table.label} ({table.tableId})
-            </h2>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-bold tracking-[-0.015em] text-[#0d2824]">
+                {table.label} ({table.tableId})
+              </h2>
+              <span className="font-mono text-xs font-bold text-[#0d2824]">
+                {seatsUsed}/{table.capacity} seats
+              </span>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <ThermalZoneBadge table={table} showWarmth />
               {table.wheelchairAccessible && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f7f0] border border-[#a7e2c8] px-2.5 py-0.5 text-xs font-medium text-[#047857]">
-                  <Accessibility className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f7f0] border border-[#a7e2c8] px-2 py-0.5 text-[11px] font-medium text-[#047857]">
+                  <Accessibility className="h-3 w-3" />
                   Accessible
                 </span>
               )}
@@ -244,48 +251,24 @@ export function TableInspector({
               type="button"
               onClick={onClose}
               aria-label="Clear selected table"
-              className="tactile-btn rounded-lg p-1.5 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
+              className="tactile-btn rounded-lg p-1 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
             >
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-[13px] tabular-nums">
-            <span className="text-[var(--ink-secondary)] font-medium">
-              Chairs Filled (Seat Cost)
-            </span>
-            <span className="font-mono font-bold text-[var(--ink-primary)]">
-              {seatsUsed} / {table.capacity}
-            </span>
-          </div>
-          <div className="h-2.5 rounded-full bg-[#ece6da] overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                seatsUsed > table.capacity
-                  ? "bg-[#b91c1c]"
-                  : seatsUsed === table.capacity
-                  ? "bg-[#c27d18]"
-                  : "bg-[#047857]"
-              }`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-          <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)] tabular-nums">
-            <span>
-              {summary.guestsCount} guests
-              {summary.wheelchairsCount > 0
-                ? ` + ${summary.wheelchairsCount} wheelchair bay${
-                    summary.wheelchairsCount === 1 ? "" : "s"
-                  }`
-                : ""}
-            </span>
-            <span className="text-xs font-medium">
-              {STRATEGY_META[selectedStrategy]?.title ??
-                selectedStrategy.replace(/_/g, " ")}
-            </span>
-          </div>
+        <div className="h-1.5 rounded-full bg-[#ece6da] overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${
+              seatsUsed > table.capacity
+                ? "bg-[#b91c1c]"
+                : seatsUsed === table.capacity
+                ? "bg-[#c27d18]"
+                : "bg-[#047857]"
+            }`}
+            style={{ width: `${pct}%` }}
+          />
         </div>
 
         <TableMiniDiagram
@@ -297,21 +280,46 @@ export function TableInspector({
         />
       </div>
 
-      {/* Seated Parties List (Flat, hairline-divided — zero nested cards) */}
-      <div className="divide-y divide-[var(--border-subtle)] max-h-[430px] overflow-y-auto overscroll-contain">
-        <div className="px-4 sm:px-5 py-2.5 bg-[#f8f5ee] flex items-center justify-between text-xs font-semibold text-[var(--ink-secondary)]">
-          <span>Seated Parties ({parties.length})</span>
-          <span className="font-mono text-[11px]">Solver Verified</span>
+      {/* Single Switch Banner When Previewing Another Priority (never repeated per card) */}
+      {isPreviewingAltStrategy && (
+        <div className="shrink-0 bg-[#fef5e2] px-3.5 py-2 text-[11px] text-[#704004] flex items-center justify-between gap-2">
+          <span>
+            Switch back to{" "}
+            <strong>
+              {STRATEGY_META[canonicalStrategy]?.title ?? canonicalStrategy}
+            </strong>{" "}
+            to lock or move families.
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedStrategy(canonicalStrategy)}
+            className="tactile-btn shrink-0 rounded-md bg-[#0d2824] px-2.5 py-1 text-[11px] font-semibold text-[#e3b65b] hover:bg-[#153933]"
+          >
+            Switch
+          </button>
+        </div>
+      )}
+
+      {/* Single Clean Scrollable Family List */}
+      <div
+        ref={partyListScrollRef}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-subtle)]"
+      >
+        <div className="sticky top-0 z-10 px-3.5 py-2 bg-[#f8f5ee] border-b border-[var(--border-subtle)] flex items-center justify-between text-[11.5px] font-semibold text-[var(--ink-secondary)]">
+          <span>Families Seated Here ({parties.length})</span>
+          <span className="text-[11px]">
+            {STRATEGY_META[selectedStrategy]?.title ?? selectedStrategy}
+          </span>
         </div>
 
         {parties.length === 0 ? (
           <div className="p-6 text-center text-xs text-[var(--ink-secondary)] space-y-2">
             <Users className="h-6 w-6 mx-auto text-[#a39a8c]" />
             <p className="font-medium text-[var(--ink-primary)]">
-              Unassigned Buffer Table
+              Empty Open Table
             </p>
             <p>
-              Available to absorb sudden late-RSVP families or overflow parties.
+              Ready to absorb late-arriving guests or relieve nearby tables.
             </p>
           </div>
         ) : (
@@ -332,24 +340,25 @@ export function TableInspector({
               activeAssignments
             );
             const draftTarget = pinDrafts[party.partyId] ?? "";
+            const leadReason = reasons[0];
 
             return (
               <div
                 key={party.partyId}
                 onMouseEnter={() => setHoveredPartyId(party.partyId)}
                 onMouseLeave={() => setHoveredPartyId(null)}
-                className={`p-4 sm:px-5 space-y-2.5 transition-colors ${
+                className={`p-3.5 space-y-2 transition-colors ${
                   hoveredPartyId === party.partyId ? "bg-[#faf7f0]" : "bg-white"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-bold text-[#0d2824]">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[13.5px] font-bold text-[#0d2824]">
                         {party.name}
                       </span>
                       <span
-                        className={`rounded px-2 py-0.5 text-[11px] font-semibold ${gStyle.bg} ${gStyle.text}`}
+                        className={`rounded px-1.5 py-0.5 text-[10.5px] font-semibold ${gStyle.bg} ${gStyle.text}`}
                       >
                         {gStyle.short}
                       </span>
@@ -360,138 +369,108 @@ export function TableInspector({
                       showPinnedTableId
                     />
                   </div>
-                  <div className="shrink-0 text-right font-mono tabular-nums">
-                    <div className="text-[12px] font-bold text-[#0d2824]">
-                      {partySeatCost(party)} Seat Cost
+                  <div
+                    className="shrink-0 text-right font-mono tabular-nums"
+                    title={formatPartyCounts(party)}
+                  >
+                    <div className="text-xs font-bold text-[#0d2824]">
+                      {partySeatCost(party)}{" "}
+                      {partySeatCost(party) === 1 ? "seat" : "seats"}
                     </div>
-                    <div className="text-[11px] text-[var(--ink-secondary)]">
+                    <div className="text-[11px] font-sans text-[var(--ink-secondary)]">
                       {formatPartyCounts(party, { includeElders: false })}
                     </div>
                   </div>
                 </div>
 
-                {/* Concise Primary Placement Reasons (max 2 scan lines) */}
-                {reasons.length > 0 && (
-                  <ul className="space-y-0.5 text-[11.5px] text-[var(--ink-secondary)]">
-                    {reasons.slice(0, 2).map((r, i) => (
-                      <li key={i} className="flex items-start gap-1.5">
-                        <Check className="h-3.5 w-3.5 text-[#047857] shrink-0 mt-0.5" />
-                        <span>{r}</span>
-                      </li>
-                    ))}
-                  </ul>
+                {leadReason && (
+                  <p className="flex items-start gap-1.5 text-[11.5px] text-[var(--ink-secondary)]">
+                    <Check className="h-3.5 w-3.5 text-[#047857] shrink-0 mt-0.5" />
+                    <span>{leadReason}</span>
+                  </p>
                 )}
 
-                {/* Pre-validated Pin / Unpin Switch + Table Move */}
-                {activeJob?.status === "SUCCEEDED" && (
-                  <div className="pt-2">
-                    {isPreviewingAltStrategy ? (
-                      <div className="rounded-lg border border-[#efd29a] bg-[#fef5e2] px-3 py-2 text-[11px] text-[#704004] flex items-center justify-between gap-2">
-                        <span>
-                          Previewing{" "}
-                          <strong>
-                            {STRATEGY_META[selectedStrategy]?.title ??
-                              selectedStrategy}
-                          </strong>{" "}
-                          — Switch to{" "}
-                          <strong>
-                            {STRATEGY_META[canonicalStrategy]?.title ??
-                              canonicalStrategy}
-                          </strong>{" "}
-                          to edit Pinned Tables.
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedStrategy(canonicalStrategy)}
-                          className="tactile-btn shrink-0 rounded bg-[#0d2824] px-2.5 py-1 text-[11px] font-semibold text-[#e3b65b] hover:bg-[#153933]"
-                        >
-                          Switch &amp; Edit Pins
-                        </button>
-                      </div>
+                {/* Lock / Move Family Controls (shown cleanly when editable) */}
+                {activeJob?.status === "SUCCEEDED" && !isPreviewingAltStrategy && (
+                  <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                    {isPinnedHere ? (
+                      <button
+                        type="button"
+                        disabled={isPolling}
+                        onClick={() => void handlePinChange(party.partyId, null)}
+                        className="tactile-btn inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[#f8f5ee] px-2.5 py-1 text-[11.5px] font-semibold text-[#0d2824] hover:bg-[#ece6da] disabled:opacity-50"
+                      >
+                        <LockOpen className="h-3 w-3" />
+                        Unlock
+                      </button>
                     ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {isPinnedHere ? (
-                          <button
-                            type="button"
-                            disabled={isPolling}
-                            onClick={() =>
-                              void handlePinChange(party.partyId, null)
-                            }
-                            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[#f8f5ee] px-3 py-1.5 text-xs font-semibold text-[#0d2824] hover:bg-[#ece6da] disabled:opacity-50"
-                          >
-                            <LockOpen className="h-3.5 w-3.5" />
-                            Unpin {table.tableId}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={isPolling || !selfPinCheck.valid}
-                            title={selfPinCheck.reason}
-                            onClick={() =>
-                              void handlePinChange(party.partyId, table.tableId)
-                            }
-                            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[#efd29a] bg-[#fef5e2] px-3 py-1.5 text-xs font-semibold text-[#8a5105] hover:bg-[#fbe8be] disabled:opacity-50"
-                          >
-                            <Lock className="h-3.5 w-3.5" />
-                            Pin to {table.tableId}
-                          </button>
-                        )}
+                      <button
+                        type="button"
+                        disabled={isPolling || !selfPinCheck.valid}
+                        title={selfPinCheck.reason}
+                        onClick={() =>
+                          void handlePinChange(party.partyId, table.tableId)
+                        }
+                        className="tactile-btn inline-flex items-center gap-1 rounded-lg border border-[#efd29a] bg-[#fef5e2] px-2.5 py-1 text-[11.5px] font-semibold text-[#8a5105] hover:bg-[#fbe8be] disabled:opacity-50"
+                      >
+                        <Lock className="h-3 w-3" />
+                        Lock Here
+                      </button>
+                    )}
 
-                        <select
-                          aria-label={`Move and pin ${party.name} to another table`}
-                          value={draftTarget}
-                          disabled={isPolling}
-                          onChange={(e) =>
-                            setPinDrafts((prev) => ({
-                              ...prev,
-                              [party.partyId]: e.target.value,
-                            }))
-                          }
-                          className="flex-1 min-w-[145px] rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-base sm:text-xs text-[var(--ink-primary)]"
-                        >
-                          <option value="">Pin to another table...</option>
-                          {event.tables
-                            .filter((candidate) => candidate.tableId !== table.tableId)
-                            .map((candidate) => {
-                              const check = canPinPartyToTable(
-                                party,
-                                candidate,
-                                event.parties,
-                                canonicalAssignments
-                              );
-                              return (
-                                <option
-                                  key={candidate.tableId}
-                                  value={candidate.tableId}
-                                  disabled={!check.valid}
-                                >
-                                  {candidate.tableId} (
-                                  {ZONE_STYLES[candidate.zone]?.label ??
-                                    candidate.zone.replace(/_/g, " ")}
-                                  )
-                                  {!check.valid ? ` — ${check.reason}` : ""}
-                                </option>
-                              );
-                            })}
-                        </select>
+                    <select
+                      aria-label={`Move ${party.name} to another table`}
+                      value={draftTarget}
+                      disabled={isPolling}
+                      onChange={(e) =>
+                        setPinDrafts((prev) => ({
+                          ...prev,
+                          [party.partyId]: e.target.value,
+                        }))
+                      }
+                      className="flex-1 min-w-[140px] rounded-lg border border-[var(--border-subtle)] bg-white px-2 py-1 text-base sm:text-[11.5px] text-[var(--ink-primary)]"
+                    >
+                      <option value="">Move &amp; lock to...</option>
+                      {event.tables
+                        .filter((candidate) => candidate.tableId !== table.tableId)
+                        .map((candidate) => {
+                          const check = canPinPartyToTable(
+                            party,
+                            candidate,
+                            event.parties,
+                            canonicalAssignments
+                          );
+                          return (
+                            <option
+                              key={candidate.tableId}
+                              value={candidate.tableId}
+                              disabled={!check.valid}
+                            >
+                              {candidate.tableId} (
+                              {ZONE_STYLES[candidate.zone]?.label ??
+                                candidate.zone.replace(/_/g, " ")}
+                              )
+                              {!check.valid ? ` — ${check.reason}` : ""}
+                            </option>
+                          );
+                        })}
+                    </select>
 
-                        {draftTarget && (
-                          <button
-                            type="button"
-                            disabled={isPolling}
-                            onClick={() => {
-                              void handlePinChange(party.partyId, draftTarget);
-                              setPinDrafts((prev) => ({
-                                ...prev,
-                                [party.partyId]: "",
-                              }));
-                            }}
-                            className="tactile-btn rounded-lg bg-[#0d2824] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#153933] disabled:opacity-50"
-                          >
-                            Apply
-                          </button>
-                        )}
-                      </div>
+                    {draftTarget && (
+                      <button
+                        type="button"
+                        disabled={isPolling}
+                        onClick={() => {
+                          void handlePinChange(party.partyId, draftTarget);
+                          setPinDrafts((prev) => ({
+                            ...prev,
+                            [party.partyId]: "",
+                          }));
+                        }}
+                        className="tactile-btn rounded-lg bg-[#0d2824] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#153933] disabled:opacity-50"
+                      >
+                        Move
+                      </button>
                     )}
                   </div>
                 )}

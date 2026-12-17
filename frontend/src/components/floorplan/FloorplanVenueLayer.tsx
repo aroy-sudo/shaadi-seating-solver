@@ -51,17 +51,7 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
         y="0"
         width={event.venue.width}
         height={event.venue.height}
-        fill="#fbf9f4"
-      />
-      <rect
-        x="24"
-        y="16"
-        width={event.venue.width - 48}
-        height={event.venue.height - 32}
-        rx="18"
         fill="#fffdf9"
-        stroke="#e2dacb"
-        strokeWidth="1.6"
       />
 
       {/* Soft Heated Canopy Wash (Rows 1–2) */}
