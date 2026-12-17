@@ -1,4 +1,10 @@
-import type { CandidatePlan, Party, ShaadiEvent, Table } from "./contracts";
+import type {
+  CandidatePlan,
+  Party,
+  SeatingJob,
+  ShaadiEvent,
+  Table,
+} from "./contracts";
 
 export interface PinValidationResult {
   valid: boolean;
@@ -20,6 +26,20 @@ export function partySeatCost(party: Party): number {
 
 export function hasFeudBetween(a: Party, b: Party): boolean {
   return a.mustAvoid.includes(b.partyId) || b.mustAvoid.includes(a.partyId);
+}
+
+export function resolveCandidatePlan(
+  job: SeatingJob | null | undefined,
+  preferredStrategy?: string
+): CandidatePlan | null {
+  if (!job) return null;
+  if (preferredStrategy && job.candidates[preferredStrategy]) {
+    return job.candidates[preferredStrategy];
+  }
+  if (job.selectedStrategy && job.candidates[job.selectedStrategy]) {
+    return job.candidates[job.selectedStrategy];
+  }
+  return job.candidates.BALANCED ?? Object.values(job.candidates)[0] ?? null;
 }
 
 export function canPinPartyToTable(
@@ -45,7 +65,7 @@ export function canPinPartyToTable(
     if (hasFeudBetween(party, other)) {
       return {
         valid: false,
-        reason: `Feud conflict with ${other.name}`,
+        reason: `Feud with ${other.name}`,
       };
     }
   }
@@ -58,7 +78,7 @@ export function canPinPartyToTable(
   if (usedByOthers + needed > targetTable.capacity) {
     return {
       valid: false,
-      reason: `Exceeds table capacity (${usedByOthers + needed}/${targetTable.capacity} seats)`,
+      reason: `Exceeds table capacity (${usedByOthers + needed}/${targetTable.capacity} Seat Cost)`,
     };
   }
 
@@ -81,7 +101,7 @@ export function buildWhyThisTableReasons(
   if (party.wheelchairs > 0) {
     reasons.push(
       table.wheelchairAccessible
-        ? `Wide-aisle wheelchair access (+${party.wheelchairs} buffer seat${party.wheelchairs > 1 ? "s" : ""})`
+        ? `Wide-aisle wheelchair access (+${party.wheelchairs} Wheelchair Buffer${party.wheelchairs > 1 ? "s" : ""})`
         : "Warning: seated at non-accessible table"
     );
   }
@@ -137,7 +157,12 @@ export function buildWhyThisTableReasons(
 
 function escapeCsvCell(value: string | number | boolean): string {
   const str = String(value);
-  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+  if (
+    str.includes(",") ||
+    str.includes('"') ||
+    str.includes("\n") ||
+    str.includes("\r")
+  ) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
@@ -189,7 +214,7 @@ export function exportSeatingCsv(
           partySeatCost(party),
           party.elders,
           party.vip ? "Yes" : "No",
-          party.pinnedTableId ? party.pinnedTableId : "No",
+          party.pinnedTableId ?? "No",
           feudNames,
         ]
           .map(escapeCsvCell)

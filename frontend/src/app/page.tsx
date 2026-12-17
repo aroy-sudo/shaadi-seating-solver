@@ -19,6 +19,7 @@ function FloorplanWorkspace() {
     event,
     activeJob,
     activePlan,
+    lastAddedPartyIds,
     selectedStrategy,
     setSelectedStrategy,
     isPolling,
@@ -26,26 +27,30 @@ function FloorplanWorkspace() {
   } = useShaadi();
 
   const [lens, setLens] = useState<FloorplanLens>("THERMAL");
-  const tableFromUrl = searchParams.get("table");
-  const [selectedTableId, setSelectedTableId] = useState<string | null>(
-    tableFromUrl
-  );
+  const rawTableParam = searchParams.get("table");
+  const selectedTableId =
+    rawTableParam &&
+    event?.tables.some((t) => t.tableId === rawTableParam)
+      ? rawTableParam
+      : null;
 
   useEffect(() => {
-    setSelectedTableId(tableFromUrl);
-  }, [tableFromUrl]);
-
-  useEffect(() => {
-    if (activeJob?.mode === "LATE_RSVP" && activeJob.changeDiff?.moves.length) {
+    if (
+      activeJob?.mode === "LATE_RSVP" &&
+      (activeJob.changeDiff?.moves.length || lastAddedPartyIds.length > 0)
+    ) {
       setLens("FEUDS_MOVES");
     }
-  }, [activeJob?.jobId, activeJob?.mode, activeJob?.changeDiff?.moves.length]);
+  }, [activeJob?.jobId, activeJob?.mode, activeJob?.changeDiff?.moves.length, lastAddedPartyIds.length]);
 
   if (!event) return null;
 
   const handleSelectTable = (tableId: string) => {
-    setSelectedTableId(tableId);
     router.replace(`/?table=${encodeURIComponent(tableId)}`, { scroll: false });
+  };
+
+  const handleClearTable = () => {
+    router.replace("/", { scroll: false });
   };
 
   const handleExportCsv = () => {
@@ -56,11 +61,15 @@ function FloorplanWorkspace() {
     const a = document.createElement("a");
     a.href = url;
     a.download = `${event.eventId}-${selectedStrategy.toLowerCase()}.csv`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const candidateKeys = activeJob ? Object.keys(activeJob.candidates) : [];
+  const lateRsvpDiff =
+    activeJob?.mode === "LATE_RSVP" ? activeJob.changeDiff : null;
 
   return (
     <div className="space-y-4">
@@ -80,6 +89,7 @@ function FloorplanWorkspace() {
                   <button
                     key={key}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedStrategy(key)}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                       isSelected
@@ -105,21 +115,23 @@ function FloorplanWorkspace() {
             </div>
           ) : (
             <span className="text-xs text-stone-500">
-              Unassigned — run solver to compare strategies
+              Unassigned — run solver above to compare strategies
             </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <button
-            type="button"
-            disabled={isPolling}
-            onClick={() => void runSolve()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
-          >
-            <Play className="h-3.5 w-3.5" />
-            <span>{activeJob ? "Re-run Solve" : "Run Solve"}</span>
-          </button>
+          {activeJob && (
+            <button
+              type="button"
+              disabled={isPolling}
+              onClick={() => void runSolve()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>Run Fresh Solve</span>
+            </button>
+          )}
           <button
             type="button"
             disabled={!activePlan}
@@ -142,7 +154,8 @@ function FloorplanWorkspace() {
             onLensChange={setLens}
             selectedTableId={selectedTableId}
             onSelectTable={handleSelectTable}
-            changeDiff={activeJob?.changeDiff}
+            changeDiff={lateRsvpDiff}
+            addedPartyIds={activeJob?.mode === "LATE_RSVP" ? lastAddedPartyIds : []}
           />
 
           {/* Solver Explanations Strip */}
@@ -168,6 +181,7 @@ function FloorplanWorkspace() {
           <TableInspector
             selectedTableId={selectedTableId}
             onSelectTable={handleSelectTable}
+            onClose={selectedTableId ? handleClearTable : undefined}
           />
         </div>
       </div>

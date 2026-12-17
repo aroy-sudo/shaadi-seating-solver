@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHAOS_PRESETS } from "./chaosPresets";
 import { SAMPLE_EVENT_400, SAMPLE_JOB_RESULT } from "./contracts";
+import { mockGetEvent, mockGetJob, mockTriggerRsvpPatch, resetMockStoreForTests } from "./mockSolver";
 
 describe("Seam 3: Chaos Simulator presets", () => {
   it("exposes 3 distinct hackathon presets generating valid RsvpPatchRequest payloads", () => {
@@ -30,5 +31,26 @@ describe("Seam 3: Chaos Simulator presets", () => {
     const table = SAMPLE_EVENT_400.tables.find((t) => t.tableId === assignedTid)!;
     expect(table.wheelchairAccessible).toBe(false);
     expect(patched!.wheelchairs).toBeGreaterThan(0);
+  });
+
+  it("Multi-Family Overflow preset triggers FULL_MIN_DISRUPTION escalation with 0 violations", async () => {
+    resetMockStoreForTests();
+    const { event, activeJob } = await mockGetEvent("winter-wedding-demo-400");
+    const escPreset = CHAOS_PRESETS.find((p) => p.id === "multi-family-escalation")!;
+    const payload = escPreset.buildPayload(event, activeJob!);
+
+    const accepted = await mockTriggerRsvpPatch(event.eventId, payload);
+    // Advance past mock readyAtMs by checking directly after mocking Date.now
+    const realNow = Date.now;
+    Date.now = () => realNow() + 3000;
+    try {
+      const result = await mockGetJob(event.eventId, accepted.jobId);
+      expect(result.status).toBe("SUCCEEDED");
+      expect(result.selectedStrategy).toBe("FULL_MIN_DISRUPTION");
+      expect(result.changeDiff?.escalationTriggered).toBe(true);
+      expect(result.candidates.FULL_MIN_DISRUPTION.hardViolations).toBe(0);
+    } finally {
+      Date.now = realNow;
+    }
   });
 });

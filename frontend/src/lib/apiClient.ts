@@ -15,27 +15,15 @@ import {
   mockTriggerSolve,
 } from "./mockSolver";
 
+import { ApiRequestError } from "./errors";
+export { ApiRequestError };
+
 export const DEFAULT_EVENT_ID = "winter-wedding-demo-400";
-
-export class ApiRequestError extends Error {
-  status: number;
-  code: string;
-  details?: unknown;
-
-  constructor(message: string, status: number, code: string, details?: unknown) {
-    super(message);
-    this.name = "ApiRequestError";
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
 
 export function isMockMode(): boolean {
   const flag = process.env.NEXT_PUBLIC_USE_MOCK;
   if (flag === "false") return false;
   if (flag === "true") return true;
-  // Default to mock mode if API URL is not configured
   return !process.env.NEXT_PUBLIC_API_URL;
 }
 
@@ -50,24 +38,28 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
       "NEXT_PUBLIC_API_URL is not configured while NEXT_PUBLIC_USE_MOCK=false."
     );
   }
+
+  const headers: Record<string, string> = {};
+  if (init?.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
   const res = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...headers,
       ...(init?.headers ?? {}),
     },
   });
 
   const text = await res.text();
-  let parsed: unknown = null;
-  try {
-    parsed = text ? JSON.parse(text) : null;
-  } catch {
-    parsed = null;
-  }
-
   if (!res.ok) {
-    const errObj = parsed as Partial<ApiError> | null;
+    let errObj: Partial<ApiError> | null = null;
+    try {
+      errObj = text ? (JSON.parse(text) as Partial<ApiError>) : null;
+    } catch {
+      errObj = null;
+    }
     const msg = errObj?.error || `HTTP ${res.status} calling ${path}`;
     const code = errObj?.code || `HTTP_${res.status}`;
     throw new ApiRequestError(
@@ -78,7 +70,7 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
 
-  return parsed as T;
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 export async function seedDemoEvent(): Promise<ShaadiEvent> {
@@ -110,10 +102,9 @@ export async function loadEventWithAutoSeed(
   try {
     return await getEventState(eventId);
   } catch (err) {
-    const isNotFound =
-      err instanceof ApiRequestError &&
-      (err.status === 404 || err.code === "EVENT_NOT_FOUND");
-    if (!isNotFound || isMockMode()) {
+    const isMissingEvent =
+      err instanceof ApiRequestError && err.code === "EVENT_NOT_FOUND";
+    if (!isMissingEvent || isMockMode()) {
       throw err;
     }
     const seeded = await seedDemoEvent();
@@ -170,15 +161,32 @@ export async function pollJobUntilDone(
   jobId: string,
   onTick?: (job: SeatingJob) => void,
   intervalMs: number = 1500,
-  maxAttempts: number = 60
+  maxAttempts: number = 60,
+  signal?: AbortSignal
 ): Promise<SeatingJob> {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (signal?.aborted) {
+      throw new DOMException("Polling aborted", "AbortError");
+    }
     const job = await getJobStatus(eventId, jobId);
+    if (signal?.aborted) {
+      throw new DOMException("Polling aborted", "AbortError");
+    }
     onTick?.(job);
     if (job.status === "SUCCEEDED" || job.status === "FAILED") {
       return job;
     }
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, intervalMs);
+      signal?.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(timer);
+          reject(new DOMException("Polling aborted", "AbortError"));
+        },
+        { once: true }
+      );
+    });
   }
   throw new Error("Timed out waiting for Step Functions seating job to finish.");
 }

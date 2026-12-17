@@ -6,19 +6,22 @@ import {
   Flame,
   GitCompareArrows,
   Layers,
+  Lock,
   Maximize2,
   Snowflake,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import type { ChangeDiff, ShaadiEvent, Table } from "@/lib/contracts";
-import { buildTableSummaries, getGroupStyle } from "@/lib/theme";
+import type { ChangeDiff, ShaadiEvent } from "@/lib/contracts";
+import { buildTableSummaries, GROUP_STYLES } from "@/lib/theme";
+import { FloorplanTableNode } from "./floorplan/FloorplanTableNode";
+import {
+  buildFeudArcs,
+  type FloorplanLens,
+} from "./floorplan/floorplanTypes";
+import { FloorplanVenueLayer } from "./floorplan/FloorplanVenueLayer";
 
-export type FloorplanLens =
-  | "THERMAL"
-  | "GROUPS"
-  | "ACCESSIBILITY"
-  | "FEUDS_MOVES";
+export type { FloorplanLens };
 
 interface BanquetFloorplanProps {
   event: ShaadiEvent;
@@ -29,6 +32,7 @@ interface BanquetFloorplanProps {
   onSelectTable: (tableId: string) => void;
   changeDiff?: ChangeDiff | null;
   highlightedMovePartyId?: string | null;
+  addedPartyIds?: string[];
   showLensToolbar?: boolean;
 }
 
@@ -43,18 +47,6 @@ const LENS_OPTIONS: {
   { id: "FEUDS_MOVES", label: "Feuds & Move Diff", icon: GitCompareArrows },
 ];
 
-function getWarmthStroke(table: Table): string {
-  if (table.zone === "WARM_HEATER") return "#d97706";
-  if (table.zone === "DRAUGHT" || table.nearDraught) return "#0284c7";
-  return "#78716c";
-}
-
-function getWarmthFill(table: Table): string {
-  if (table.zone === "WARM_HEATER") return "#fffbeb";
-  if (table.zone === "DRAUGHT" || table.nearDraught) return "#f0f9ff";
-  return "#ffffff";
-}
-
 export function BanquetFloorplan({
   event,
   assignments,
@@ -64,15 +56,17 @@ export function BanquetFloorplan({
   onSelectTable,
   changeDiff,
   highlightedMovePartyId,
+  addedPartyIds = [],
   showLensToolbar = true,
 }: BanquetFloorplanProps) {
   const [zoom, setZoom] = useState<number>(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hoveredTableId, setHoveredTableId] = useState<string | null>(null);
+  const [focusedTableId, setFocusedTableId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(
-    null
-  );
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const didPanRef = useRef(false);
 
   const tablesById = useMemo(
@@ -93,78 +87,65 @@ export function BanquetFloorplan({
     () => new Set(changeDiff?.moves.map((m) => m.toTableId) ?? []),
     [changeDiff]
   );
-
-  // Deduplicated separated feud arcs between tables
-  const feudArcs = useMemo(() => {
-    const seen = new Set<string>();
-    const arcs: {
-      key: string;
-      from: Table;
-      to: Table;
-      partyAName: string;
-      partyBName: string;
-    }[] = [];
-    const partiesById = new Map(event.parties.map((p) => [p.partyId, p]));
-
-    for (const party of event.parties) {
-      const tidA = assignments[party.partyId];
-      const tableA = tidA ? tablesById.get(tidA) : undefined;
-      if (!tableA) continue;
-
-      for (const enemyId of party.mustAvoid) {
-        const key = [party.partyId, enemyId].sort().join("|");
-        if (seen.has(key)) continue;
-        seen.add(key);
-
-        const enemy = partiesById.get(enemyId);
-        const tidB = assignments[enemyId];
-        const tableB = tidB ? tablesById.get(tidB) : undefined;
-        if (!enemy || !tableB || tableA.tableId === tableB.tableId) continue;
-
-        const focusTableId = hoveredTableId ?? selectedTableId;
-        const shouldShow =
-          lens === "FEUDS_MOVES" ||
-          focusTableId === tableA.tableId ||
-          focusTableId === tableB.tableId;
-        if (!shouldShow) continue;
-
-        arcs.push({
-          key,
-          from: tableA,
-          to: tableB,
-          partyAName: party.name,
-          partyBName: enemy.name,
-        });
-      }
+  const addedTableIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const pid of addedPartyIds) {
+      const tid = assignments[pid];
+      if (tid) ids.add(tid);
     }
-    return arcs;
-  }, [
-    event.parties,
-    assignments,
-    tablesById,
-    lens,
-    hoveredTableId,
-    selectedTableId,
-  ]);
+    return ids;
+  }, [addedPartyIds, assignments]);
+
+  const activeFocusTableId = hoveredTableId ?? focusedTableId ?? selectedTableId;
+  const feudArcs = useMemo(
+    () =>
+      buildFeudArcs(event, assignments, tablesById, lens, activeFocusTableId),
+    [event, assignments, tablesById, lens, activeFocusTableId]
+  );
+
+  const clampPanForZoom = (
+    nextPan: { x: number; y: number },
+    targetZoom: number
+  ) => {
+    const vw = event.venue.width / targetZoom;
+    const vh = event.venue.height / targetZoom;
+    const maxX = Math.max(0, (event.venue.width - vw) / 2);
+    const maxY = Math.max(0, (event.venue.height - vh) / 2);
+    return {
+      x: Math.max(-maxX, Math.min(maxX, nextPan.x)),
+      y: Math.max(-maxY, Math.min(maxY, nextPan.y)),
+    };
+  };
+
+  const applyZoom = (delta: number) => {
+    setZoom((prevZoom) => {
+      const nextZoom = Math.max(
+        1,
+        Math.min(2.25, Number((prevZoom + delta).toFixed(2)))
+      );
+      setPan((prevPan) => clampPanForZoom(prevPan, nextZoom));
+      return nextZoom;
+    });
+  };
 
   const vbWidth = event.venue.width / zoom;
   const vbHeight = event.venue.height / zoom;
-  const maxPanX = Math.max(0, (event.venue.width - vbWidth) / 2);
-  const maxPanY = Math.max(0, (event.venue.height - vbHeight) / 2);
-  const clampedPanX = Math.max(-maxPanX, Math.min(maxPanX, pan.x));
-  const clampedPanY = Math.max(-maxPanY, Math.min(maxPanY, pan.y));
-  const vbX = (event.venue.width - vbWidth) / 2 + clampedPanX;
-  const vbY = (event.venue.height - vbHeight) / 2 + clampedPanY;
+  const clampedPan = clampPanForZoom(pan, zoom);
+  const vbX = (event.venue.width - vbWidth) / 2 + clampedPan.x;
+  const vbY = (event.venue.height - vbHeight) / 2 + clampedPan.y;
 
-  const handleResetView = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  };
-
-  const hoveredSummary = hoveredTableId ? summaries.get(hoveredTableId) : null;
+  const tooltipTableId = hoveredTableId ?? focusedTableId;
+  const tooltipSummary = tooltipTableId ? summaries.get(tooltipTableId) : null;
+  const tooltipInBottomLeft = Boolean(
+    tooltipSummary && tooltipSummary.table.y > 470 && tooltipSummary.table.x < 560
+  );
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white shadow-sm overflow-hidden flex flex-col">
+    <div
+      role="region"
+      aria-label="Banquet Hall 2D Seating Floorplan"
+      className="rounded-2xl border border-stone-200 bg-white shadow-sm overflow-hidden flex flex-col"
+    >
       {/* Toolbar */}
       <div className="border-b border-stone-200/80 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-stone-50/70">
         {showLensToolbar && onLensChange ? (
@@ -176,6 +157,7 @@ export function BanquetFloorplan({
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onLensChange(opt.id)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     active
@@ -200,8 +182,9 @@ export function BanquetFloorplan({
         <div className="flex items-center gap-1 ml-auto">
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
+            onClick={() => applyZoom(-0.25)}
             className="rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
+            aria-label="Zoom out floorplan"
             title="Zoom out"
           >
             <ZoomOut className="h-3.5 w-3.5" />
@@ -211,16 +194,21 @@ export function BanquetFloorplan({
           </span>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(2.25, Number((z + 0.25).toFixed(2))))}
+            onClick={() => applyZoom(0.25)}
             className="rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
+            aria-label="Zoom in floorplan"
             title="Zoom in"
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
-            onClick={handleResetView}
+            onClick={() => {
+              setZoom(1);
+              setPan({ x: 0, y: 0 });
+            }}
             className="rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
+            aria-label="Reset zoom to fit hall"
             title="Fit entire hall"
           >
             <Maximize2 className="h-3.5 w-3.5" />
@@ -237,493 +225,107 @@ export function BanquetFloorplan({
           didPanRef.current = false;
           if (zoom <= 1) return;
           setIsDragging(true);
-          setDragStart({ x: e.clientX, y: e.clientY });
+          dragStartRef.current = { x: e.clientX, y: e.clientY };
+          e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
-          if (!isDragging || !dragStart) return;
-          const rawDx = e.clientX - dragStart.x;
-          const rawDy = e.clientY - dragStart.y;
+          if (!isDragging || !dragStartRef.current || !svgRef.current) return;
+          const rawDx = e.clientX - dragStartRef.current.x;
+          const rawDy = e.clientY - dragStartRef.current.y;
           if (Math.hypot(rawDx, rawDy) > 4) {
             didPanRef.current = true;
           }
-          const dx = -rawDx / zoom;
-          const dy = -rawDy / zoom;
-          setPan((prev) => ({
-            x: Math.max(-maxPanX, Math.min(maxPanX, prev.x + dx)),
-            y: Math.max(-maxPanY, Math.min(maxPanY, prev.y + dy)),
-          }));
-          setDragStart({ x: e.clientX, y: e.clientY });
+          const rect = svgRef.current.getBoundingClientRect();
+          const scaleX = rect.width > 0 ? vbWidth / rect.width : 1 / zoom;
+          const scaleY = rect.height > 0 ? vbHeight / rect.height : 1 / zoom;
+          setPan((prev) =>
+            clampPanForZoom(
+              { x: prev.x - rawDx * scaleX, y: prev.y - rawDy * scaleY },
+              zoom
+            )
+          );
+          dragStartRef.current = { x: e.clientX, y: e.clientY };
         }}
-        onPointerUp={() => {
+        onPointerUp={(e) => {
           setIsDragging(false);
-          setDragStart(null);
+          dragStartRef.current = null;
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
         }}
         onPointerCancel={() => {
           setIsDragging(false);
-          setDragStart(null);
-        }}
-        onPointerLeave={() => {
-          setIsDragging(false);
-          setDragStart(null);
+          dragStartRef.current = null;
         }}
       >
         <svg
+          ref={svgRef}
           viewBox={`${vbX} ${vbY} ${vbWidth} ${vbHeight}`}
           className="w-full h-auto aspect-[3/2] block"
-          role="img"
-          aria-label="Banquet Hall 2D Seating Floorplan"
         >
-          <defs>
-            <radialGradient id="heaterGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.30" />
-              <stop offset="65%" stopColor="#fbbf24" stopOpacity="0.11" />
-              <stop offset="100%" stopColor="#fef3c7" stopOpacity="0" />
-            </radialGradient>
-            <pattern
-              id="hallGrid"
-              width="40"
-              height="40"
-              patternUnits="userSpaceOnUse"
-            >
-              <path
-                d="M 40 0 L 0 0 0 40"
-                fill="none"
-                stroke="#e7e0d6"
-                strokeWidth="0.6"
-              />
-            </pattern>
-            <marker
-              id="move-arrow"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#047857" />
-            </marker>
-            <marker
-              id="move-arrow-active"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="7"
-              markerHeight="7"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
-            </marker>
-          </defs>
-
-          {/* Floorplan Grid */}
-          <rect
-            x="0"
-            y="0"
-            width={event.venue.width}
-            height={event.venue.height}
-            fill="url(#hallGrid)"
-          />
-          <rect
-            x="16"
-            y="16"
-            width={event.venue.width - 32}
-            height={event.venue.height - 32}
-            rx="20"
-            fill="none"
-            stroke="#d6cfc4"
-            strokeWidth="2"
+          <FloorplanVenueLayer
+            event={event}
+            lens={lens}
+            feudArcs={feudArcs}
+            changeDiff={changeDiff}
+            highlightedMovePartyId={highlightedMovePartyId}
+            tablesById={tablesById}
           />
 
-          {/* Patio Heaters */}
-          {event.venue.heaters.map((h) => (
-            <g
-              key={h.heaterId}
-              opacity={lens === "THERMAL" ? 1 : 0.35}
-              className="pointer-events-none"
-            >
-              <circle
-                cx={h.x}
-                cy={h.y}
-                r={h.radius}
-                fill="url(#heaterGlow)"
-              />
-              <circle
-                cx={h.x}
-                cy={h.y}
-                r={h.radius}
-                fill="none"
-                stroke="#f59e0b"
-                strokeWidth="1"
-                strokeDasharray="4 4"
-                opacity="0.45"
-              />
-              <circle cx={h.x} cy={h.y} r="9" fill="#d97706" opacity="0.85" />
-              <text
-                x={h.x}
-                y={h.y + 3.5}
-                textAnchor="middle"
-                fontSize="9"
-                fontWeight="700"
-                fill="#ffffff"
-              >
-                {h.heaterId}
-              </text>
-            </g>
-          ))}
-
-          {/* Cold Entrance Draught Zones */}
-          {event.venue.draughtZones.map((dz) => (
-            <g
-              key={dz.zoneId}
-              opacity={lens === "THERMAL" ? 0.95 : 0.45}
-              className="pointer-events-none"
-            >
-              <rect
-                x={dz.x}
-                y={dz.y}
-                width={dz.width}
-                height={dz.height}
-                rx="14"
-                fill="#e0f2fe"
-                fillOpacity="0.45"
-                stroke="#0284c7"
-                strokeWidth="1.5"
-                strokeDasharray="6 4"
-              />
-              <text
-                x={dz.x + dz.width / 2}
-                y={dz.y + dz.height - 14}
-                textAnchor="middle"
-                fontSize="11"
-                fontWeight="600"
-                fill="#0369a1"
-              >
-                ❄ {dz.label}
-              </text>
-            </g>
-          ))}
-
-          {/* Mandap & Stage */}
-          <g className="pointer-events-none">
-            <rect
-              x={event.venue.stage.x}
-              y={event.venue.stage.y}
-              width={event.venue.stage.width}
-              height={event.venue.stage.height}
-              rx="16"
-              fill="#fff7ed"
-              stroke="#d97706"
-              strokeWidth="2.5"
+          {event.tables.map((table) => (
+            <FloorplanTableNode
+              key={table.tableId}
+              table={table}
+              summary={summaries.get(table.tableId)}
+              lens={lens}
+              isSelected={selectedTableId === table.tableId}
+              isHovered={hoveredTableId === table.tableId}
+              isFocused={focusedTableId === table.tableId}
+              isMovedTo={moveToIds.has(table.tableId)}
+              isMovedFrom={moveFromIds.has(table.tableId)}
+              hasNewParty={addedTableIds.has(table.tableId)}
+              onSelect={(tid) => {
+                if (didPanRef.current) return;
+                onSelectTable(tid);
+              }}
+              onHoverChange={setHoveredTableId}
+              onFocusChange={setFocusedTableId}
             />
-            <rect
-              x={event.venue.stage.x + 8}
-              y={event.venue.stage.y + 8}
-              width={event.venue.stage.width - 16}
-              height={event.venue.stage.height - 16}
-              rx="10"
-              fill="none"
-              stroke="#b91c1c"
-              strokeWidth="1"
-              strokeDasharray="4 4"
-              opacity="0.5"
-            />
-            <text
-              x={event.venue.stage.x + event.venue.stage.width / 2}
-              y={event.venue.stage.y + event.venue.stage.height / 2 + 5}
-              textAnchor="middle"
-              fontSize="18"
-              fontWeight="700"
-              fill="#9a3412"
-            >
-              {event.venue.stage.label ?? "Mandap & Stage"}
-            </text>
-          </g>
-
-          {/* Feud Separation Arcs */}
-          <g className="pointer-events-none">
-            {feudArcs.map((arc) => {
-              const mx = (arc.from.x + arc.to.x) / 2;
-              const my = (arc.from.y + arc.to.y) / 2 - 42;
-              return (
-                <path
-                  key={arc.key}
-                  d={`M ${arc.from.x} ${arc.from.y} Q ${mx} ${my} ${arc.to.x} ${arc.to.y}`}
-                  fill="none"
-                  stroke="#dc2626"
-                  strokeWidth="1.75"
-                  strokeDasharray="5 4"
-                  opacity="0.65"
-                />
-              );
-            })}
-          </g>
-
-          {/* Move Diff Arrows */}
-          {lens === "FEUDS_MOVES" && changeDiff && (
-            <g className="pointer-events-none">
-              {changeDiff.moves.map((move) => {
-                const fromT = tablesById.get(move.fromTableId);
-                const toT = tablesById.get(move.toTableId);
-                if (!fromT || !toT) return null;
-                const isEmphasized = highlightedMovePartyId === move.partyId;
-                const mx = (fromT.x + toT.x) / 2;
-                const my = (fromT.y + toT.y) / 2 - 36;
-                return (
-                  <path
-                    key={`${move.partyId}-${move.fromTableId}-${move.toTableId}`}
-                    d={`M ${fromT.x} ${fromT.y} Q ${mx} ${my} ${toT.x} ${toT.y}`}
-                    fill="none"
-                    stroke={isEmphasized ? "#d97706" : "#047857"}
-                    strokeWidth={isEmphasized ? "3.5" : "2.25"}
-                    markerEnd={
-                      isEmphasized ? "url(#move-arrow-active)" : "url(#move-arrow)"
-                    }
-                    opacity={
-                      highlightedMovePartyId && !isEmphasized ? 0.3 : 0.9
-                    }
-                  />
-                );
-              })}
-            </g>
-          )}
-
-          {/* 45 Banquet Tables */}
-          {event.tables.map((table) => {
-            const summary = summaries.get(table.tableId);
-            const isSelected = selectedTableId === table.tableId;
-            const isHovered = hoveredTableId === table.tableId;
-            const seatsUsed = summary?.seatsUsed ?? 0;
-            const isEmpty = seatsUsed === 0;
-            const isOver = seatsUsed > table.capacity;
-            const isMovedTo = moveToIds.has(table.tableId);
-            const isMovedFrom = moveFromIds.has(table.tableId);
-
-            // Build per-seat color slots around circumference
-            const seatColors: { color: string; isBuffer: boolean }[] = [];
-            if (summary) {
-              for (const party of summary.parties) {
-                const style = getGroupStyle(party.group);
-                for (let i = 0; i < party.size; i++) {
-                  seatColors.push({ color: style.color, isBuffer: false });
-                }
-                for (let b = 0; b < party.wheelchairs; b++) {
-                  seatColors.push({ color: "#059669", isBuffer: true });
-                }
-              }
-            }
-
-            let ringStroke = "#78716c";
-            let circleFill = "#ffffff";
-            if (lens === "THERMAL") {
-              ringStroke = getWarmthStroke(table);
-              circleFill = getWarmthFill(table);
-            } else if (lens === "GROUPS" && summary?.dominantGroup) {
-              ringStroke = getGroupStyle(summary.dominantGroup).color;
-              circleFill = "#ffffff";
-            } else if (lens === "ACCESSIBILITY") {
-              ringStroke = table.wheelchairAccessible
-                ? "#047857"
-                : summary?.hasPinned
-                ? "#d97706"
-                : "#a8a29e";
-              circleFill = table.wheelchairAccessible ? "#ecfdf5" : "#fafaf9";
-            } else if (lens === "FEUDS_MOVES") {
-              ringStroke = isMovedTo
-                ? "#047857"
-                : isMovedFrom
-                ? "#d97706"
-                : summary?.hasFeudMember
-                ? "#dc2626"
-                : "#a8a29e";
-              circleFill = isMovedTo ? "#ecfdf5" : "#ffffff";
-            }
-            if (isOver) {
-              ringStroke = "#dc2626";
-              circleFill = "#fef2f2";
-            }
-
-            return (
-              <g
-                key={table.tableId}
-                transform={`translate(${table.x}, ${table.y})`}
-                onClick={() => {
-                  if (didPanRef.current) return;
-                  onSelectTable(table.tableId);
-                }}
-                onMouseEnter={() => setHoveredTableId(table.tableId)}
-                onMouseLeave={() => setHoveredTableId(null)}
-                className="cursor-pointer"
-                role="button"
-                tabIndex={0}
-                aria-label={`${table.label}, ${seatsUsed} of ${table.capacity} seats`}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelectTable(table.tableId);
-                  }
-                }}
-              >
-                {/* Selection / Move Diff Pulse Halo */}
-                {lens === "FEUDS_MOVES" && isMovedTo && (
-                  <circle
-                    cx="0"
-                    cy="0"
-                    r="42"
-                    fill="none"
-                    stroke="#047857"
-                    strokeWidth="2"
-                    opacity="0.5"
-                  >
-                    <animate
-                      attributeName="r"
-                      values="36;48;36"
-                      dur="1.8s"
-                      repeatCount="indefinite"
-                    />
-                    <animate
-                      attributeName="opacity"
-                      values="0.85;0.1;0.85"
-                      dur="1.8s"
-                      repeatCount="indefinite"
-                    />
-                  </circle>
-                )}
-                {(isSelected ||
-                  isHovered ||
-                  (lens === "FEUDS_MOVES" && (isMovedTo || isMovedFrom))) && (
-                  <circle
-                    cx="0"
-                    cy="0"
-                    r="42"
-                    fill="none"
-                    stroke={
-                      isSelected
-                        ? "#1c1917"
-                        : isMovedTo
-                        ? "#047857"
-                        : "#d97706"
-                    }
-                    strokeWidth={isSelected ? "2.5" : "1.8"}
-                    strokeDasharray={isSelected ? undefined : "4 3"}
-                  />
-                )}
-
-                {/* Perimeter Seat Pips */}
-                {Array.from({ length: table.capacity }).map((_, idx) => {
-                  const angle = (idx / table.capacity) * Math.PI * 2 - Math.PI / 2;
-                  const px = Math.cos(angle) * 34;
-                  const py = Math.sin(angle) * 34;
-                  const slot = seatColors[idx];
-                  return (
-                    <circle
-                      key={idx}
-                      cx={px}
-                      cy={py}
-                      r={slot?.isBuffer ? 4.2 : 3.6}
-                      fill={slot ? slot.color : "#e7e5e4"}
-                      stroke={slot?.isBuffer ? "#ffffff" : "none"}
-                      strokeWidth={slot?.isBuffer ? 1 : 0}
-                    />
-                  );
-                })}
-
-                {/* Main Table Circle */}
-                <circle
-                  cx="0"
-                  cy="0"
-                  r="25"
-                  fill={circleFill}
-                  stroke={ringStroke}
-                  strokeWidth={isSelected ? "3" : "2.2"}
-                />
-
-                {/* Table ID & Seat Count */}
-                <text
-                  x="0"
-                  y="-2"
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontWeight="700"
-                  fill="#1c1917"
-                >
-                  {table.tableId}
-                </text>
-                <text
-                  x="0"
-                  y="11"
-                  textAnchor="middle"
-                  fontSize="9.5"
-                  fontWeight="600"
-                  fill={isEmpty ? "#a8a29e" : isOver ? "#b91c1c" : "#57534e"}
-                >
-                  {seatsUsed}/{table.capacity}
-                </text>
-
-                {/* Wheelchair Accessible Micro-Badge */}
-                {table.wheelchairAccessible && (
-                  <g transform="translate(18, -19)">
-                    <circle cx="0" cy="0" r="7.5" fill="#047857" />
-                    <text
-                      x="0"
-                      y="3"
-                      textAnchor="middle"
-                      fontSize="8.5"
-                      fill="#ffffff"
-                      fontWeight="700"
-                    >
-                      ♿
-                    </text>
-                  </g>
-                )}
-
-                {/* Pinned VIP Lock Micro-Badge */}
-                {summary?.hasPinned && (
-                  <g transform="translate(-18, -19)">
-                    <circle cx="0" cy="0" r="7.5" fill="#d97706" />
-                    <text
-                      x="0"
-                      y="3"
-                      textAnchor="middle"
-                      fontSize="8"
-                      fill="#ffffff"
-                    >
-                      🔒
-                    </text>
-                  </g>
-                )}
-              </g>
-            );
-          })}
+          ))}
         </svg>
 
-        {/* Hover Tooltip */}
-        {hoveredSummary && (
-          <div className="pointer-events-none hidden sm:block absolute bottom-3 left-3 z-20 max-w-xs rounded-xl border border-stone-200 bg-white/95 backdrop-blur px-3 py-2 shadow-lg text-xs">
+        {/* Dynamic Corner-Avoiding Tooltip */}
+        {tooltipSummary && (
+          <div
+            className={`pointer-events-none hidden sm:block absolute z-20 max-w-xs rounded-xl border border-stone-200 bg-white/95 backdrop-blur px-3 py-2 shadow-lg text-xs ${
+              tooltipInBottomLeft ? "top-3 right-3" : "bottom-3 left-3"
+            }`}
+          >
             <div className="flex items-center justify-between gap-3 mb-1">
               <span className="font-bold text-stone-900">
-                {hoveredSummary.table.label} ({hoveredSummary.table.tableId})
+                {tooltipSummary.table.label} ({tooltipSummary.table.tableId})
               </span>
               <span className="font-mono text-[11px] font-semibold text-stone-700">
-                {hoveredSummary.seatsUsed}/{hoveredSummary.table.capacity} seats
+                {tooltipSummary.seatsUsed}/{tooltipSummary.table.capacity} Seat Cost
               </span>
             </div>
             <div className="flex flex-wrap gap-1 mb-1.5 text-[10px]">
               <span className="rounded bg-stone-100 px-1.5 py-0.5 text-stone-700">
-                {hoveredSummary.table.zone.replace(/_/g, " ")} · Warmth{" "}
-                {hoveredSummary.table.warmthScore}
+                {tooltipSummary.table.zone.replace(/_/g, " ")} · Warmth{" "}
+                {tooltipSummary.table.warmthScore}
               </span>
-              {hoveredSummary.table.wheelchairAccessible && (
+              {tooltipSummary.table.wheelchairAccessible && (
                 <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800">
-                  Wheelchair OK
+                  Wheelchair Accessible
                 </span>
               )}
             </div>
-            {hoveredSummary.parties.length > 0 ? (
+            {tooltipSummary.parties.length > 0 ? (
               <ul className="space-y-0.5 text-[11px] text-stone-600">
-                {hoveredSummary.parties.map((p) => (
+                {tooltipSummary.parties.map((p) => (
                   <li key={p.partyId} className="truncate">
-                    • {p.name} ({p.size}g{p.wheelchairs > 0 ? ` +${p.wheelchairs}w` : ""})
+                    • {p.name} ({p.size}g
+                    {p.wheelchairs > 0 ? ` +${p.wheelchairs}w` : ""})
                   </li>
                 ))}
               </ul>
@@ -734,32 +336,61 @@ export function BanquetFloorplan({
         )}
       </div>
 
-      {/* Compact Legend Footer */}
-      <div className="border-t border-stone-200/80 px-3 sm:px-4 py-2 bg-stone-50/70 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-600">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-          Warm Heater Zone
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <Snowflake className="h-3 w-3 text-sky-600" />
-          Cold Entrance Draught
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-700 text-[9px] text-white">
-            ♿
-          </span>
-          Wide-Aisle Accessible (+1 Buffer)
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-600 text-[9px] text-white">
-            🔒
-          </span>
-          Pinned VIP
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 border-t-2 border-dashed border-rose-600" />
-          Feud Separated
-        </span>
+      {/* Lens-Aware Legend Footer */}
+      <div className="border-t border-stone-200/80 px-3 sm:px-4 py-2 bg-stone-50/70 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-stone-600">
+        {lens === "GROUPS" ? (
+          Object.entries(GROUP_STYLES).map(([key, style]) => (
+            <span key={key} className="inline-flex items-center gap-1.5">
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: style.color }}
+              />
+              {style.short}
+            </span>
+          ))
+        ) : lens === "FEUDS_MOVES" ? (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full border-2 border-emerald-700 bg-emerald-50" />
+              Moved To / Newly Seated
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-amber-600" />
+              Moved From
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-0.5 w-4 border-t-2 border-emerald-700" />
+              Relocation Arrow
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-0.5 w-4 border-t-2 border-dashed border-rose-600" />
+              Feud Separated
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+              Warm Heater Zone
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Snowflake className="h-3 w-3 text-sky-600" />
+              Cold Entrance Draught
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Accessibility className="h-3.5 w-3.5 text-emerald-700" />
+              Wide-Aisle Accessible (+1 Buffer)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="h-3.5 w-3.5 text-amber-600" />
+              Pinned VIP
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-0.5 w-4 border-t-2 border-dashed border-rose-600" />
+              Feud Separated
+            </span>
+          </>
+        )}
       </div>
     </div>
   );

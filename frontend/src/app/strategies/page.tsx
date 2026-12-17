@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   Activity,
+  ArrowRight,
   CheckCircle2,
   Cpu,
   Database,
@@ -23,6 +25,7 @@ export default function StrategiesPage() {
     event,
     activeJob,
     activePlan,
+    lastAddedPartyIds,
     selectedStrategy,
     setSelectedStrategy,
     isPolling,
@@ -32,7 +35,6 @@ export default function StrategiesPage() {
   const [lens, setLens] = useState<FloorplanLens>("THERMAL");
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
 
-  // Raw weight sliders (normalized on submit)
   const [warmthWeight, setWarmthWeight] = useState(40);
   const [familyWeight, setFamilyWeight] = useState(40);
   const [vipWeight, setVipWeight] = useState(20);
@@ -41,39 +43,59 @@ export default function StrategiesPage() {
 
   const candidates = activeJob ? Object.values(activeJob.candidates) : [];
   const rawTotal = warmthWeight + familyWeight + vipWeight;
+
+  // Compute exact normalized weights without zeroing positive small weights
   const normWarmth =
-    rawTotal === 0 ? 0.34 : Number((warmthWeight / rawTotal).toFixed(2));
+    rawTotal > 0 ? Number((warmthWeight / rawTotal).toFixed(3)) : 0;
   const normFamily =
-    rawTotal === 0 ? 0.33 : Number((familyWeight / rawTotal).toFixed(2));
+    rawTotal > 0 ? Number((familyWeight / rawTotal).toFixed(3)) : 0;
   const normVip =
-    rawTotal === 0
-      ? 0.33
-      : Math.max(0, Number((1 - normWarmth - normFamily).toFixed(2)));
+    rawTotal > 0 ? Number((vipWeight / rawTotal).toFixed(3)) : 0;
+
+  const pctWarmth = rawTotal > 0 ? Math.round((warmthWeight / rawTotal) * 100) : 0;
+  const pctFamily = rawTotal > 0 ? Math.round((familyWeight / rawTotal) * 100) : 0;
+  const pctVip = rawTotal > 0 ? Math.max(0, 100 - pctWarmth - pctFamily) : 0;
 
   const handleSolveWithWeights = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (rawTotal <= 0) return;
     await runSolve({
       warmth: normWarmth,
       family: normFamily,
-      vip: Math.max(0, normVip),
+      vip: normVip,
     });
   };
 
+  const gridColsClass =
+    candidates.length === 2 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1 md:grid-cols-3";
+
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-lg sm:text-xl font-bold text-stone-900">
-          Strategy Lab &amp; AWS Step Functions Telemetry
-        </h1>
-        <p className="text-xs sm:text-sm text-stone-600">
-          Compare competing multi-strategy OR-Tools candidate plans, tune custom
-          priority weights, and inspect AWS Step Functions pipeline timings.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-lg sm:text-xl font-bold text-stone-900">
+            Strategy Lab &amp; AWS Step Functions Telemetry
+          </h1>
+          <p className="text-xs sm:text-sm text-stone-600">
+            Compare competing multi-strategy OR-Tools candidate plans, tune
+            custom priority weights, and inspect AWS Step Functions pipeline
+            timings.
+          </p>
+        </div>
+        {selectedTableId && (
+          <Link
+            href={`/?table=${encodeURIComponent(selectedTableId)}`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+          >
+            <span>Inspect {selectedTableId} on Hall</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        )}
       </div>
 
       {/* Section 1: Side-by-Side Candidate Comparison Cards */}
       {candidates.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className={`grid ${gridColsClass} gap-4`}>
           {candidates.map((plan) => {
             const meta = STRATEGY_META[plan.strategy];
             const isSelected = selectedStrategy === plan.strategy;
@@ -154,6 +176,7 @@ export default function StrategiesPage() {
 
                 <button
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedStrategy(plan.strategy)}
                   className={`w-full rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
                     isSelected
@@ -169,7 +192,7 @@ export default function StrategiesPage() {
         </div>
       ) : (
         <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-xs text-stone-500">
-          No candidate plans yet. Use custom weights below or click{" "}
+          No candidate plans yet. Tune custom weights below or click{" "}
           <strong>Run Initial Solve</strong> above to generate multi-strategy
           plans.
         </div>
@@ -178,7 +201,6 @@ export default function StrategiesPage() {
       {/* Section 2: Custom Weights + AWS Pipeline Left, Live Floorplan Right */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className="lg:col-span-5 space-y-4">
-          {/* Custom Solver Weights */}
           <form
             onSubmit={handleSolveWithWeights}
             className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm space-y-3"
@@ -190,21 +212,25 @@ export default function StrategiesPage() {
               </h2>
             </div>
             <p className="text-xs text-stone-600">
-              Tune relative soft-goal priorities and launch a new Step Functions
-              solve job.
+              Tune relative soft-goal priorities for the Balanced Harmony plan
+              and launch a fresh Step Functions solve job.
             </p>
 
             <div className="space-y-3 text-xs">
               <div>
                 <div className="flex justify-between mb-1">
-                  <span className="font-medium text-stone-700">
+                  <label
+                    htmlFor="weight-warmth"
+                    className="font-medium text-stone-700"
+                  >
                     Elder Warmth &amp; Anti-Draught
-                  </span>
+                  </label>
                   <span className="font-mono font-semibold text-amber-700">
-                    {Math.round(normWarmth * 100)}%
+                    {pctWarmth}%
                   </span>
                 </div>
                 <input
+                  id="weight-warmth"
                   type="range"
                   min={0}
                   max={100}
@@ -216,14 +242,18 @@ export default function StrategiesPage() {
 
               <div>
                 <div className="flex justify-between mb-1">
-                  <span className="font-medium text-stone-700">
+                  <label
+                    htmlFor="weight-family"
+                    className="font-medium text-stone-700"
+                  >
                     Family &amp; Group Cohesion
-                  </span>
+                  </label>
                   <span className="font-mono font-semibold text-sky-700">
-                    {Math.round(normFamily * 100)}%
+                    {pctFamily}%
                   </span>
                 </div>
                 <input
+                  id="weight-family"
                   type="range"
                   min={0}
                   max={100}
@@ -235,14 +265,18 @@ export default function StrategiesPage() {
 
               <div>
                 <div className="flex justify-between mb-1">
-                  <span className="font-medium text-stone-700">
+                  <label
+                    htmlFor="weight-vip"
+                    className="font-medium text-stone-700"
+                  >
                     VIP Stage Proximity
-                  </span>
+                  </label>
                   <span className="font-mono font-semibold text-rose-700">
-                    {Math.max(0, Math.round(normVip * 100))}%
+                    {pctVip}%
                   </span>
                 </div>
                 <input
+                  id="weight-vip"
                   type="range"
                   min={0}
                   max={100}
@@ -253,9 +287,15 @@ export default function StrategiesPage() {
               </div>
             </div>
 
+            {rawTotal === 0 && (
+              <p className="text-[11px] text-rose-700 font-medium">
+                Set at least one objective weight above 0%.
+              </p>
+            )}
+
             <button
               type="submit"
-              disabled={isPolling}
+              disabled={isPolling || rawTotal === 0}
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
             >
               {isPolling ? (
@@ -291,8 +331,14 @@ export default function StrategiesPage() {
                   icon: CheckCircle2,
                 },
                 {
-                  name: "3. OR-Tools CP-SAT Multi-Solve Lambda",
-                  sub: "Parallel WARMTH_FIRST, FAMILY_FIRST & BALANCED runs",
+                  name:
+                    activeJob?.mode === "LATE_RSVP"
+                      ? "3. OR-Tools CP-SAT Late-RSVP Repair"
+                      : "3. OR-Tools CP-SAT Multi-Solve Lambda",
+                  sub:
+                    activeJob?.mode === "LATE_RSVP"
+                      ? "Runs FAST_LOCAL_PATCH with FULL_MIN_DISRUPTION escalation"
+                      : "Parallel WARMTH_FIRST, FAMILY_FIRST & BALANCED runs",
                   ms: activeJob?.timingsMs.solve,
                   icon: Cpu,
                 },
@@ -354,7 +400,12 @@ export default function StrategiesPage() {
             onLensChange={setLens}
             selectedTableId={selectedTableId}
             onSelectTable={setSelectedTableId}
-            changeDiff={activeJob?.changeDiff}
+            changeDiff={
+              activeJob?.mode === "LATE_RSVP" ? activeJob.changeDiff : null
+            }
+            addedPartyIds={
+              activeJob?.mode === "LATE_RSVP" ? lastAddedPartyIds : []
+            }
           />
         </div>
       </div>

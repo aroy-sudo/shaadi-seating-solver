@@ -1,4 +1,5 @@
 import type { RsvpPatchRequest, SeatingJob, ShaadiEvent } from "./contracts";
+import { resolveCandidatePlan } from "./seatingUtils";
 
 export interface ChaosPreset {
   id: string;
@@ -51,13 +52,11 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
     id: "sudden-wheelchair",
     title: "Sudden Wheelchair Need",
     subtitle:
-      "Upgrades an already-seated non-accessible party to require 1 wheelchair (+1 wide-aisle buffer seat).",
+      "Upgrades an already-seated non-accessible party to require 1 Wheelchair Buffer (+1 wide-aisle seat).",
     badge: "Accessibility Relocation",
     buildPayload: (event, activeJob) => {
       const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
-      const activePlan =
-        activeJob.candidates[activeJob.selectedStrategy] ??
-        Object.values(activeJob.candidates)[0];
+      const activePlan = resolveCandidatePlan(activeJob);
       const assignments = activePlan?.assignments ?? {};
 
       const target =
@@ -85,18 +84,42 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
     id: "multi-family-escalation",
     title: "Multi-Family Overflow Escalation",
     subtitle:
-      "Drops 3 late parties (+11 guests, 1 wheelchair) and 2 conflicting feuds at once to trigger Step Functions escalation.",
+      "Drops 4 late parties (+16 guests, 1 Wheelchair Buffer) and cross-table feuds to trigger FULL_MIN_DISRUPTION escalation.",
     badge: "Escalation Test",
     buildPayload: (event, activeJob) => {
       const id1 = nextPartyId(event, 0);
       const id2 = nextPartyId(event, 1);
       const id3 = nextPartyId(event, 2);
-      const pA =
-        event.parties.find((p) => p.partyId === "P010")?.partyId ??
-        event.parties[0]?.partyId;
-      const pB =
-        event.parties.find((p) => p.partyId === "P020")?.partyId ??
-        event.parties[1]?.partyId;
+      const id4 = nextPartyId(event, 3);
+      const activePlan = resolveCandidatePlan(activeJob);
+      const assignments = activePlan?.assignments ?? {};
+      const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
+
+      const nonAccessibleTargets = event.parties
+        .filter((p) => {
+          if (p.wheelchairs > 0 || p.pinnedTableId) return false;
+          const tid = assignments[p.partyId];
+          const t = tid ? tablesById.get(tid) : undefined;
+          return Boolean(t && !t.wheelchairAccessible);
+        })
+        .slice(0, 3);
+
+      // Force same-table roommates into new feuds so multiple tables reshuffle and trigger >4 moves
+      const tableOccupants = new Map<string, string[]>();
+      for (const p of event.parties) {
+        if (p.pinnedTableId) continue;
+        const tid = assignments[p.partyId];
+        if (!tid) continue;
+        const list = tableOccupants.get(tid) ?? [];
+        list.push(p.partyId);
+        tableOccupants.set(tid, list);
+      }
+      const sameTableFeuds: [string, string][] = [];
+      for (const members of tableOccupants.values()) {
+        if (members.length >= 2 && sameTableFeuds.length < 4) {
+          sameTableFeuds.push([members[0], members[1]]);
+        }
+      }
 
       return {
         baseJobId: activeJob.jobId,
@@ -126,7 +149,7 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
           {
             partyId: id3,
             name: "Bangalore Tech Squad",
-            size: 3,
+            size: 4,
             elders: 0,
             wheelchairs: 0,
             group: "GROOM_FRIENDS",
@@ -134,11 +157,23 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
             mustAvoid: [],
             pinnedTableId: null,
           },
+          {
+            partyId: id4,
+            name: "Pune Cousins Carpool",
+            size: 4,
+            elders: 0,
+            wheelchairs: 0,
+            group: "BRIDE_FRIENDS",
+            vip: false,
+            mustAvoid: [],
+            pinnedTableId: null,
+          },
         ],
-        newConflicts: [
-          ...(pA ? ([[pA, id1]] as [string, string][]) : []),
-          ...(pB ? ([[pB, id3]] as [string, string][]) : []),
-        ],
+        updatedParties: nonAccessibleTargets.map((p) => ({
+          partyId: p.partyId,
+          wheelchairs: 1,
+        })),
+        newConflicts: sameTableFeuds,
       };
     },
   },

@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -25,6 +26,7 @@ import type {
   ShaadiEvent,
   SolveRequest,
 } from "@/lib/contracts";
+import { resolveCandidatePlan } from "@/lib/seatingUtils";
 
 export interface ShaadiContextValue {
   event: ShaadiEvent | null;
@@ -34,6 +36,7 @@ export interface ShaadiContextValue {
   lastAddedPartyIds: string[];
   selectedStrategy: string;
   activePlan: CandidatePlan | null;
+  baselinePlan: CandidatePlan | null;
   isBooting: boolean;
   isPolling: boolean;
   pollingMessage: string | null;
@@ -43,12 +46,18 @@ export interface ShaadiContextValue {
   clearError: () => void;
   refreshEvent: () => Promise<void>;
   resetDemo: () => Promise<void>;
-  runSolve: (customWeights?: SolveRequest["customWeights"]) => Promise<SeatingJob | null>;
+  runSolve: (
+    customWeights?: SolveRequest["customWeights"]
+  ) => Promise<SeatingJob | null>;
   runRsvpPatch: (payload: RsvpPatchRequest) => Promise<SeatingJob | null>;
 }
 
 const ShaadiContext = createContext<ShaadiContextValue | null>(null);
 const SIM_BASELINE_KEY = "shaadi-sim-baseline-v1";
+
+function pickDefaultStrategy(job: SeatingJob | null): string {
+  return resolveCandidatePlan(job)?.strategy ?? "BALANCED";
+}
 
 function readSimBaseline(): {
   baselineAssignments: Record<string, string> | null;
@@ -88,24 +97,18 @@ function writeSimBaseline(
       JSON.stringify({ baselineAssignments, lastAddedPartyIds })
     );
   } catch {
-    // Ignore storage quota errors
+    // Ignore restricted sessionStorage errors
   }
-}
-
-function pickDefaultStrategy(job: SeatingJob | null): string {
-  if (!job) return "BALANCED";
-  if (job.selectedStrategy && job.candidates[job.selectedStrategy]) {
-    return job.selectedStrategy;
-  }
-  if (job.candidates.BALANCED) return "BALANCED";
-  return Object.keys(job.candidates)[0] ?? "BALANCED";
 }
 
 export function ShaadiProvider({ children }: { children: React.ReactNode }) {
   const [event, setEvent] = useState<ShaadiEvent | null>(null);
   const [activeJob, setActiveJob] = useState<SeatingJob | null>(null);
   const [lastJob, setLastJob] = useState<SeatingJob | null>(null);
-  const [baselineAssignments, setBaselineAssignments] = useState<Record<string, string> | null>(null);
+  const [baselineAssignments, setBaselineAssignments] = useState<Record<
+    string,
+    string
+  > | null>(null);
   const [lastAddedPartyIds, setLastAddedPartyIds] = useState<string[]>([]);
   const [selectedStrategy, setSelectedStrategy] = useState<string>("BALANCED");
   const [isBooting, setIsBooting] = useState<boolean>(true);
@@ -114,10 +117,24 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [mockMode] = useState<boolean>(() => isMockMode());
 
+  const requestSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const beginRequest = useCallback(() => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const seq = ++requestSeqRef.current;
+    return { seq, signal: controller.signal };
+  }, []);
+
   const refreshEvent = useCallback(async () => {
+    const { seq, signal } = beginRequest();
     setError(null);
     try {
       const data = await loadEventWithAutoSeed(DEFAULT_EVENT_ID);
+      if (seq !== requestSeqRef.current || signal.aborted) return;
+
       setEvent(data.event);
       let resolvedJob = data.activeJob;
 
@@ -135,50 +152,77 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
                 `Step Functions ${tick.jobId.slice(-8)} RUNNING — polling every 1.5s...`
               );
             }
-          }
+          },
+          1500,
+          60,
+          signal
         );
+        if (seq !== requestSeqRef.current || signal.aborted) return;
         const refreshedAfterPoll = await getEventState(data.event.eventId);
+        if (seq !== requestSeqRef.current || signal.aborted) return;
         setEvent(refreshedAfterPoll.event);
         resolvedJob = refreshedAfterPoll.activeJob ?? resolvedJob;
       }
 
-      setActiveJob(resolvedJob);
-      if (resolvedJob) {
+      if (resolvedJob?.status === "FAILED") {
         setLastJob(resolvedJob);
-        if (resolvedJob.status === "FAILED") {
-          setError(
-            resolvedJob.errorMessage ??
-              "Active solver job failed to satisfy hard constraints."
+        setError(
+          resolvedJob.errorMessage ??
+            "Active solver job failed to satisfy hard constraints."
+        );
+      } else {
+        setActiveJob(resolvedJob);
+        if (resolvedJob) {
+          setLastJob(resolvedJob);
+          setSelectedStrategy((prev) =>
+            resolvedJob?.candidates[prev]
+              ? prev
+              : pickDefaultStrategy(resolvedJob)
           );
         }
-        setSelectedStrategy((prev) =>
-          resolvedJob?.candidates[prev] ? prev : pickDefaultStrategy(resolvedJob)
+      }
+
+      if (mockMode && resolvedJob?.mode === "LATE_RSVP") {
+        const saved = readSimBaseline();
+        setBaselineAssignments(saved.baselineAssignments);
+        setLastAddedPartyIds(saved.lastAddedPartyIds);
+      } else {
+        setBaselineAssignments(null);
+        setLastAddedPartyIds([]);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      if (seq === requestSeqRef.current) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load wedding event state."
         );
       }
-      const savedBaseline = readSimBaseline();
-      setBaselineAssignments(savedBaseline.baselineAssignments);
-      setLastAddedPartyIds(savedBaseline.lastAddedPartyIds);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load wedding event state."
-      );
     } finally {
-      setIsBooting(false);
-      setIsPolling(false);
-      setPollingMessage(null);
+      if (seq === requestSeqRef.current && !signal.aborted) {
+        setIsBooting(false);
+        setIsPolling(false);
+        setPollingMessage(null);
+      }
     }
-  }, []);
+  }, [beginRequest, mockMode]);
 
   useEffect(() => {
     void refreshEvent();
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [refreshEvent]);
 
   const resetDemo = useCallback(async () => {
+    const { seq } = beginRequest();
     setError(null);
     setIsPolling(true);
     setPollingMessage("Resetting 400-guest winter wedding fixture...");
     try {
       const seeded = await seedDemoEvent();
+      if (seq !== requestSeqRef.current) return;
       setEvent(seeded);
       setActiveJob(null);
       setLastJob(null);
@@ -187,134 +231,148 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       writeSimBaseline(null, []);
       setSelectedStrategy("BALANCED");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reset demo event.");
-    } finally {
-      setIsPolling(false);
-      setPollingMessage(null);
-    }
-  }, []);
-
-  const runSolve = useCallback(
-    async (customWeights?: SolveRequest["customWeights"]) => {
-      const targetEventId = event?.eventId ?? DEFAULT_EVENT_ID;
-      setError(null);
-      setIsPolling(true);
-      setPollingMessage("Starting Step Functions multi-strategy solve...");
-      try {
-        const accepted = await startSolveJob(targetEventId, {
-          mode: "INITIAL",
-          ...(customWeights ? { customWeights } : {}),
-        });
-        const finalJob = await pollJobUntilDone(
-          targetEventId,
-          accepted.jobId,
-          (tick) => {
-            if (tick.status === "RUNNING") {
-              setPollingMessage(
-                `Step Functions ${tick.jobId.slice(-8)} RUNNING — polling every 1.5s...`
-              );
-            }
-          }
+      if (seq === requestSeqRef.current) {
+        setError(
+          err instanceof Error ? err.message : "Failed to reset demo event."
         );
-
-        setLastJob(finalJob);
-        if (finalJob.status === "FAILED") {
-          setActiveJob(finalJob);
-          setError(
-            finalJob.errorMessage ?? "Solver job failed to satisfy hard constraints."
-          );
-          return finalJob;
-        }
-
-        const refreshed = await getEventState(targetEventId);
-        setEvent(refreshed.event);
-        const resolvedJob = refreshed.activeJob ?? finalJob;
-        setActiveJob(resolvedJob);
-        setBaselineAssignments(null);
-        setLastAddedPartyIds([]);
-        writeSimBaseline(null, []);
-        setSelectedStrategy(pickDefaultStrategy(resolvedJob));
-        return resolvedJob;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Solve execution failed.");
-        return null;
-      } finally {
+      }
+    } finally {
+      if (seq === requestSeqRef.current) {
         setIsPolling(false);
         setPollingMessage(null);
       }
-    },
-    [event?.eventId]
-  );
+    }
+  }, [beginRequest]);
 
-  const runRsvpPatch = useCallback(
-    async (payload: RsvpPatchRequest) => {
+  const executeAndPollJob = useCallback(
+    async (
+      mode: "INITIAL" | "LATE_RSVP",
+      startMessage: string,
+      tickMessage: (job: SeatingJob) => string,
+      starter: (eventId: string) => Promise<{ jobId: string }>,
+      addedIds: string[] = [],
+      snapshotBaseline: Record<string, string> | null = null
+    ): Promise<SeatingJob | null> => {
       const targetEventId = event?.eventId ?? DEFAULT_EVENT_ID;
+      const { seq, signal } = beginRequest();
       setError(null);
       setIsPolling(true);
-      setPollingMessage("Dispatching Late-RSVP Patch to Step Functions...");
-
-      const currentPlan =
-        activeJob?.candidates[selectedStrategy] ??
-        (activeJob ? Object.values(activeJob.candidates)[0] : undefined);
-      const snapshotBase = currentPlan?.assignments
-        ? { ...currentPlan.assignments }
-        : null;
+      setPollingMessage(startMessage);
 
       try {
-        const accepted = await startRsvpPatchJob(targetEventId, payload);
+        const accepted = await starter(targetEventId);
+        if (seq !== requestSeqRef.current || signal.aborted) return null;
+
         const finalJob = await pollJobUntilDone(
           targetEventId,
           accepted.jobId,
           (tick) => {
             if (tick.status === "RUNNING") {
-              setPollingMessage(
-                `Step Functions Late-RSVP patch RUNNING — evaluating minimal moves...`
-              );
+              setPollingMessage(tickMessage(tick));
             }
-          }
+          },
+          1500,
+          60,
+          signal
         );
+        if (seq !== requestSeqRef.current || signal.aborted) return null;
 
         setLastJob(finalJob);
         if (finalJob.status === "FAILED") {
           setError(
             finalJob.errorMessage ??
-              "Late-RSVP patch could not satisfy all hard seating constraints."
+              "Solver job could not satisfy all hard seating constraints."
           );
           return finalJob;
         }
 
         const refreshed = await getEventState(targetEventId);
+        if (seq !== requestSeqRef.current || signal.aborted) return null;
         setEvent(refreshed.event);
         const resolvedJob = refreshed.activeJob ?? finalJob;
         setActiveJob(resolvedJob);
-        const nextAdded = (payload.addedParties ?? []).map((p) => p.partyId);
-        if (snapshotBase) {
-          setBaselineAssignments(snapshotBase);
-          setLastAddedPartyIds(nextAdded);
-          writeSimBaseline(snapshotBase, nextAdded);
+
+        if (mode === "LATE_RSVP" && snapshotBaseline) {
+          setBaselineAssignments(snapshotBaseline);
+          setLastAddedPartyIds(addedIds);
+          if (mockMode) {
+            writeSimBaseline(snapshotBaseline, addedIds);
+          }
+        } else {
+          setBaselineAssignments(null);
+          setLastAddedPartyIds([]);
+          if (mockMode) {
+            writeSimBaseline(null, []);
+          }
         }
+
         setSelectedStrategy(pickDefaultStrategy(resolvedJob));
         return resolvedJob;
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Late-RSVP patch failed.");
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return null;
+        }
+        if (seq === requestSeqRef.current) {
+          setError(
+            err instanceof Error ? err.message : "Solver execution failed."
+          );
+        }
         return null;
       } finally {
-        setIsPolling(false);
-        setPollingMessage(null);
+        if (seq === requestSeqRef.current) {
+          setIsPolling(false);
+          setPollingMessage(null);
+        }
       }
     },
-    [activeJob, event?.eventId, selectedStrategy]
+    [beginRequest, event?.eventId, mockMode]
   );
 
-  const activePlan = useMemo(() => {
-    if (!activeJob) return null;
-    return (
-      activeJob.candidates[selectedStrategy] ??
-      activeJob.candidates[activeJob.selectedStrategy] ??
-      Object.values(activeJob.candidates)[0] ??
-      null
-    );
-  }, [activeJob, selectedStrategy]);
+  const runSolve = useCallback(
+    async (customWeights?: SolveRequest["customWeights"]) => {
+      return executeAndPollJob(
+        "INITIAL",
+        "Starting Step Functions multi-strategy solve...",
+        (tick) =>
+          `Step Functions ${tick.jobId.slice(-8)} RUNNING — polling every 1.5s...`,
+        (targetEventId) =>
+          startSolveJob(targetEventId, {
+            mode: "INITIAL",
+            ...(customWeights ? { customWeights } : {}),
+          })
+      );
+    },
+    [executeAndPollJob]
+  );
+
+  const runRsvpPatch = useCallback(
+    async (payload: RsvpPatchRequest) => {
+      const basePlan = resolveCandidatePlan(activeJob);
+      const snapshot = basePlan?.assignments ? { ...basePlan.assignments } : null;
+      const addedIds = (payload.addedParties ?? []).map((p) => p.partyId);
+
+      return executeAndPollJob(
+        "LATE_RSVP",
+        "Dispatching Late-RSVP Patch to Step Functions...",
+        () =>
+          "Step Functions Late-RSVP Patch RUNNING — evaluating minimal moves...",
+        (targetEventId) => startRsvpPatchJob(targetEventId, payload),
+        addedIds,
+        snapshot
+      );
+    },
+    [activeJob, executeAndPollJob]
+  );
+
+  const baselinePlan = useMemo(
+    () => resolveCandidatePlan(activeJob),
+    [activeJob]
+  );
+
+  const activePlan = useMemo(
+    () => resolveCandidatePlan(activeJob, selectedStrategy),
+    [activeJob, selectedStrategy]
+  );
 
   const value = useMemo<ShaadiContextValue>(
     () => ({
@@ -325,6 +383,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       lastAddedPartyIds,
       selectedStrategy,
       activePlan,
+      baselinePlan,
       isBooting,
       isPolling,
       pollingMessage,
@@ -345,6 +404,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       lastAddedPartyIds,
       selectedStrategy,
       activePlan,
+      baselinePlan,
       isBooting,
       isPolling,
       pollingMessage,

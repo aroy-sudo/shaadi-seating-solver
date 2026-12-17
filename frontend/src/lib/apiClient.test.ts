@@ -172,4 +172,20 @@ describe("Seam 1: apiClient + mockSolver lifecycle", () => {
     expect(res.activeJob).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it("loadEventWithAutoSeed does not auto-seed on generic 404 without EVENT_NOT_FOUND code", async () => {
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCK", "false");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.com");
+
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: "Not Found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(loadEventWithAutoSeed(DEFAULT_EVENT_ID)).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

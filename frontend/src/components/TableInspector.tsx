@@ -3,14 +3,15 @@
 import React, { useMemo, useState } from "react";
 import {
   Accessibility,
-  Flame,
   Lock,
   LockOpen,
-  ShieldAlert,
-  Snowflake,
-  Sparkles,
   Users,
+  X,
 } from "lucide-react";
+import {
+  PartyConstraintBadges,
+  ThermalZoneBadge,
+} from "@/components/ConstraintBadges";
 import { useShaadi } from "@/context/ShaadiProvider";
 import {
   buildWhyThisTableReasons,
@@ -20,20 +21,29 @@ import {
 import {
   buildTableSummaries,
   getGroupStyle,
-  ZONE_STYLES,
   type TableOccupancySummary,
 } from "@/lib/theme";
 
 interface TableInspectorProps {
   selectedTableId: string | null;
   onSelectTable: (tableId: string) => void;
+  onClose?: () => void;
 }
 
 export function TableInspector({
   selectedTableId,
   onSelectTable,
+  onClose,
 }: TableInspectorProps) {
-  const { event, activeJob, activePlan, isPolling, runRsvpPatch } = useShaadi();
+  const {
+    event,
+    activeJob,
+    activePlan,
+    baselinePlan,
+    selectedStrategy,
+    isPolling,
+    runRsvpPatch,
+  } = useShaadi();
   const [pinDrafts, setPinDrafts] = useState<Record<string, string>>({});
 
   const partiesById = useMemo(
@@ -50,11 +60,49 @@ export function TableInspector({
     );
   }, [event, activePlan]);
 
+  // Derive Quick Jump items dynamically from live event & assignments
+  const quickJumps = useMemo(() => {
+    if (!event) return [];
+    const items: { id: string; label: string }[] = [];
+    const seenIds = new Set<string>();
+    const addItem = (id: string | undefined, label: string) => {
+      if (!id || seenIds.has(id)) return;
+      seenIds.add(id);
+      items.push({ id, label });
+    };
+
+    for (const p of event.parties) {
+      if (p.pinnedTableId) {
+        addItem(p.pinnedTableId, `${p.pinnedTableId} · ${p.name} (Pinned)`);
+      }
+    }
+    const assignments = activePlan?.assignments ?? {};
+    for (const pid of ["P005", "P006"]) {
+      const party = partiesById.get(pid);
+      const tid = assignments[pid];
+      if (party && tid) {
+        addItem(tid, `${tid} · ${party.name}`);
+      }
+    }
+    if (items.length === 0 && event.tables[0]) {
+      addItem(event.tables[0].tableId, `${event.tables[0].tableId} · Head Table`);
+    }
+    return items.slice(0, 5);
+  }, [event, activePlan, partiesById]);
+
   if (!event) return null;
 
   const summary = selectedTableId ? summaries.get(selectedTableId) : null;
+  const baselineAssignments =
+    baselinePlan?.assignments ?? activePlan?.assignments ?? {};
+  const previewDiffersFromBase = Boolean(
+    activeJob && selectedStrategy !== activeJob.selectedStrategy
+  );
 
-  const handlePinChange = async (partyId: string, pinnedTableId: string | null) => {
+  const handlePinChange = async (
+    partyId: string,
+    pinnedTableId: string | null
+  ) => {
     if (!activeJob || activeJob.status !== "SUCCEEDED") return;
     const result = await runRsvpPatch({
       baseJobId: activeJob.jobId,
@@ -73,8 +121,9 @@ export function TableInspector({
             Table &amp; Party Inspector
           </h2>
           <p className="text-xs text-stone-500 mt-1">
-            Tap any of the 45 banquet tables on the floorplan to inspect seated
-            guests, thermal comfort, feud separations, and VIP table pins.
+            Tap any of the {event.tables.length} banquet tables on the floorplan
+            to inspect seated guests, thermal comfort, feud separations, and VIP
+            table pins.
           </p>
         </div>
 
@@ -83,19 +132,7 @@ export function TableInspector({
             Quick Jump Highlights
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
-            {[
-              { id: "T05", label: "T05 · Grandparents (Wheelchair Pinned)" },
-              { id: "T04", label: "T04 · Groom's Parents (VIP Pinned)" },
-              { id: "T06", label: "T06 · Bride's Parents (VIP Pinned)" },
-              {
-                id: activePlan?.assignments["P005"] ?? "T08",
-                label: `${activePlan?.assignments["P005"] ?? "T08"} · Rajesh Uncle's Family`,
-              },
-              {
-                id: activePlan?.assignments["P006"] ?? "T18",
-                label: `${activePlan?.assignments["P006"] ?? "T18"} · Vikram Uncle's Family`,
-              },
-            ].map((item) => (
+            {quickJumps.map((item) => (
               <button
                 key={`${item.id}-${item.label}`}
                 type="button"
@@ -111,8 +148,14 @@ export function TableInspector({
     );
   }
 
-  const { table, parties, guestsCount, wheelchairsCount, eldersCount, seatsUsed } =
-    summary;
+  const {
+    table,
+    parties,
+    guestsCount,
+    wheelchairsCount,
+    eldersCount,
+    seatsUsed,
+  } = summary;
   const pct = Math.min(100, Math.round((seatsUsed / table.capacity) * 100));
 
   return (
@@ -120,23 +163,34 @@ export function TableInspector({
       {/* Header */}
       <div className="border-b border-stone-200/80 px-4 py-3.5 bg-stone-50/70 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-stone-900">
-              {table.label}{" "}
-              <span className="font-mono text-xs text-stone-500">
-                ({table.tableId})
-              </span>
-            </h2>
+          <h2 className="text-base font-bold text-stone-900">
+            {table.label}{" "}
+            <span className="font-mono text-xs text-stone-500">
+              ({table.tableId})
+            </span>
+          </h2>
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`font-mono text-xs font-bold px-2.5 py-1 rounded-full ${
+                seatsUsed > table.capacity
+                  ? "bg-rose-100 text-rose-800"
+                  : "bg-stone-900 text-white"
+              }`}
+            >
+              {seatsUsed} / {table.capacity} Seat Cost
+            </span>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close table inspector"
+                className="rounded-lg p-1 text-stone-500 hover:bg-stone-200/70 hover:text-stone-900"
+                title="Close table inspector"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
-          <span
-            className={`font-mono text-xs font-bold px-2.5 py-1 rounded-full ${
-              seatsUsed > table.capacity
-                ? "bg-rose-100 text-rose-800"
-                : "bg-stone-900 text-white"
-            }`}
-          >
-            {seatsUsed} / {table.capacity} Seats
-          </span>
         </div>
 
         {/* Occupancy Bar */}
@@ -155,30 +209,28 @@ export function TableInspector({
 
         {/* Table Attributes */}
         <div className="flex flex-wrap gap-1.5 text-[11px]">
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${ZONE_STYLES[table.zone].badgeClass}`}
-          >
-            {table.zone === "WARM_HEATER" ? (
-              <Flame className="h-3 w-3" />
-            ) : table.zone === "DRAUGHT" ? (
-              <Snowflake className="h-3 w-3" />
-            ) : null}
-            {ZONE_STYLES[table.zone].label} · Warmth {table.warmthScore}
-          </span>
+          <ThermalZoneBadge table={table} showWarmth />
 
           {table.wheelchairAccessible && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-900">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-900">
               <Accessibility className="h-3 w-3" />
               Wide-Aisle Accessible
             </span>
           )}
 
-          <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-stone-700">
+          <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] text-stone-700">
             <Users className="h-3 w-3" />
             {guestsCount} guests · {wheelchairsCount} buffers · {eldersCount}{" "}
             elders
           </span>
         </div>
+
+        {previewDiffersFromBase && activeJob && (
+          <p className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+            Previewing {selectedStrategy}. Pin actions apply against baseline{" "}
+            <strong>{activeJob.selectedStrategy}</strong>.
+          </p>
+        )}
       </div>
 
       {/* Seated Parties */}
@@ -199,6 +251,12 @@ export function TableInspector({
             );
             const isPinnedHere = party.pinnedTableId === table.tableId;
             const draftTarget = pinDrafts[party.partyId] ?? "";
+            const selfPinCheck = canPinPartyToTable(
+              party,
+              table,
+              event.parties,
+              baselineAssignments
+            );
 
             return (
               <div
@@ -206,7 +264,7 @@ export function TableInspector({
                 className="rounded-xl border border-stone-200 bg-stone-50/50 p-3 space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                  <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-mono text-[11px] font-semibold text-stone-500">
                         {party.partyId}
@@ -214,37 +272,20 @@ export function TableInspector({
                       <span className="font-semibold text-sm text-stone-900">
                         {party.name}
                       </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
                       <span
                         className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style.bg} ${style.text} ${style.border}`}
                       >
                         {style.short}
                       </span>
-                      {party.vip && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                          <Sparkles className="h-2.5 w-2.5" />
-                          VIP
-                        </span>
-                      )}
-                      {isPinnedHere && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-semibold text-white">
-                          <Lock className="h-2.5 w-2.5" />
-                          Pinned
-                        </span>
-                      )}
-                      {party.mustAvoid.length > 0 && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
-                          <ShieldAlert className="h-2.5 w-2.5" />
-                          {party.mustAvoid.length} Feud
-                          {party.mustAvoid.length > 1 ? "s" : ""}
-                        </span>
-                      )}
                     </div>
+                    <PartyConstraintBadges
+                      party={party}
+                      partiesById={partiesById}
+                    />
                   </div>
                   <div className="text-right shrink-0">
                     <div className="font-mono text-xs font-bold text-stone-900">
-                      {partySeatCost(party)} seats
+                      {partySeatCost(party)} Seat Cost
                     </div>
                     <div className="text-[10px] text-stone-500">
                       {party.size}g
@@ -278,32 +319,22 @@ export function TableInspector({
                         Unpin from {table.tableId}
                       </button>
                     ) : (
-                      (() => {
-                        const selfPinCheck = canPinPartyToTable(
-                          party,
-                          table,
-                          event.parties,
-                          activePlan?.assignments ?? {}
-                        );
-                        return (
-                          <button
-                            type="button"
-                            disabled={isPolling || !selfPinCheck.valid}
-                            title={selfPinCheck.reason}
-                            onClick={() =>
-                              void handlePinChange(party.partyId, table.tableId)
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-                          >
-                            <Lock className="h-3 w-3" />
-                            Pin to {table.tableId}
-                          </button>
-                        );
-                      })()
+                      <button
+                        type="button"
+                        disabled={isPolling || !selfPinCheck.valid}
+                        title={selfPinCheck.reason}
+                        onClick={() =>
+                          void handlePinChange(party.partyId, table.tableId)
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        <Lock className="h-3 w-3" />
+                        Pin to {table.tableId}
+                      </button>
                     )}
 
                     <select
-                      aria-label={`Move and pin ${party.name} to table`}
+                      aria-label={`Move and pin ${party.name} to another table`}
                       value={draftTarget}
                       disabled={isPolling}
                       onChange={(e) =>
@@ -315,24 +346,27 @@ export function TableInspector({
                       className="flex-1 min-w-[135px] rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-700"
                     >
                       <option value="">Pin to another table...</option>
-                      {event.tables.map((candidate) => {
-                        const check = canPinPartyToTable(
-                          party,
-                          candidate,
-                          event.parties,
-                          activePlan?.assignments ?? {}
-                        );
-                        return (
-                          <option
-                            key={candidate.tableId}
-                            value={candidate.tableId}
-                            disabled={!check.valid}
-                          >
-                            {candidate.tableId} ({candidate.zone.replace(/_/g, " ")})
-                            {!check.valid ? ` — ${check.reason}` : ""}
-                          </option>
-                        );
-                      })}
+                      {event.tables
+                        .filter((candidate) => candidate.tableId !== table.tableId)
+                        .map((candidate) => {
+                          const check = canPinPartyToTable(
+                            party,
+                            candidate,
+                            event.parties,
+                            baselineAssignments
+                          );
+                          return (
+                            <option
+                              key={candidate.tableId}
+                              value={candidate.tableId}
+                              disabled={!check.valid}
+                            >
+                              {candidate.tableId} (
+                              {candidate.zone.replace(/_/g, " ")})
+                              {!check.valid ? ` — ${check.reason}` : ""}
+                            </option>
+                          );
+                        })}
                     </select>
 
                     {draftTarget && (
@@ -341,7 +375,10 @@ export function TableInspector({
                         disabled={isPolling}
                         onClick={() => {
                           void handlePinChange(party.partyId, draftTarget);
-                          setPinDrafts((prev) => ({ ...prev, [party.partyId]: "" }));
+                          setPinDrafts((prev) => ({
+                            ...prev,
+                            [party.partyId]: "",
+                          }));
                         }}
                         className="rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
                       >
