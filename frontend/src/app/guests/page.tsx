@@ -125,12 +125,12 @@ export default function GuestsPage() {
 
   const filterChips: { id: QuickFilter; label: string }[] = [
     { id: "ALL", label: `All (${counts.ALL})` },
-    { id: "WHEELCHAIRS", label: `Wheelchair Buffers (${counts.WHEELCHAIRS})` },
-    { id: "ELDERS", label: `Elders (${counts.ELDERS})` },
+    { id: "WHEELCHAIRS", label: `Wheelchair Access (${counts.WHEELCHAIRS})` },
+    { id: "ELDERS", label: `With Elders (${counts.ELDERS})` },
     { id: "VIP", label: `VIP (${counts.VIP})` },
-    { id: "FEUDS", label: `Feud-Involved (${counts.FEUDS})` },
-    { id: "PINNED", label: `Pinned (${counts.PINNED})` },
-    { id: "DRAUGHT", label: `Draught Warning (${counts.DRAUGHT})` },
+    { id: "FEUDS", label: `Has Rivalry (${counts.FEUDS})` },
+    { id: "PINNED", label: `Fixed VIP (${counts.PINNED})` },
+    { id: "DRAUGHT", label: `Near Cold Door (${counts.DRAUGHT})` },
   ];
 
   const resetFilters = () => {
@@ -145,14 +145,13 @@ export default function GuestsPage() {
 
   return (
     <div className="flex flex-col">
-      <div className="no-print border-b border-[var(--border-subtle)] bg-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print border-b border-[var(--border-subtle)] bg-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#0d2824]">
-            Party &amp; Constraint Roster
+            Guest &amp; Family Directory
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-0.5 max-w-2xl">
-            Search every family party, verify Seat Cost (Guests + Wheelchair
-            Buffers), and locate or export assignments directly.
+          <p className="text-xs text-[var(--ink-secondary)] mt-0.5 max-w-2xl">
+            Find any guest family, inspect wheelchair spaces (1 extra seat each), and print coordinator table cards.
           </p>
         </div>
 

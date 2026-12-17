@@ -2,12 +2,24 @@
 
 import React from "react";
 import type { Table } from "@/lib/contracts";
-import type { FeudArc, FloorplanLens, MoveArc } from "./floorplanTypes";
+import type {
+  CompanionArc,
+  FeudArc,
+  FloorplanLens,
+  MoveArc,
+  TrimmedMoveArrow,
+} from "./floorplanTypes";
 
 interface FloorplanOverlayLayerProps {
   lens: FloorplanLens;
   feudArcs: FeudArc[];
   moveArcs: MoveArc[];
+  companionArcs?: CompanionArc[];
+  mappingPreview?: {
+    fromTableId: string;
+    toTableId: string;
+    arrow: TrimmedMoveArrow;
+  } | null;
   highlightedMovePartyId?: string | null;
   focusTableId?: string | null;
   addedTableIds: Set<string>;
@@ -23,6 +35,8 @@ export function FloorplanOverlayLayer({
   lens,
   feudArcs,
   moveArcs,
+  companionArcs = [],
+  mappingPreview = null,
   highlightedMovePartyId,
   focusTableId,
   addedTableIds,
@@ -34,6 +48,76 @@ export function FloorplanOverlayLayer({
 
   return (
     <g className="pointer-events-none">
+      {/* Companion Same-Family Table Node Network (Family Sides lens on hover/selection) */}
+      {!mappingPreview &&
+        lens === "GROUPS" &&
+        companionArcs.map((arc) => (
+          <g key={arc.key} className="svg-smooth-fill" opacity="0.68">
+            <path
+              d={arc.arrow.pathD}
+              fill="none"
+              stroke={arc.color}
+              strokeWidth="2.1"
+              strokeDasharray="4 4"
+              strokeLinecap="round"
+            />
+            <circle cx={arc.arrow.startX} cy={arc.arrow.startY} r="3" fill={arc.color} />
+            <circle cx={arc.arrow.endX} cy={arc.arrow.endY} r="3.5" fill={arc.color} />
+          </g>
+        ))}
+
+      {/* Interactive Click-to-Map Family Target Preview Arc */}
+      {mappingPreview && (() => {
+        const { arrow, fromTableId, toTableId } = mappingPreview;
+        const mx = (arrow.startX + arrow.endX) / 2;
+        const my = (arrow.startY + arrow.endY) / 2;
+        const labelX = (mx + arrow.ctrlX) / 2;
+        const labelY = (my + arrow.ctrlY) / 2;
+        return (
+          <g>
+            <path
+              d={arrow.pathD}
+              fill="none"
+              stroke="#047857"
+              strokeWidth="7"
+              strokeLinecap="round"
+              opacity="0.18"
+            />
+            <path
+              d={arrow.pathD}
+              fill="none"
+              stroke="#047857"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              className="svg-move-flow"
+              markerEnd="url(#move-arrow)"
+            />
+            <g transform={`translate(${labelX}, ${labelY})`}>
+              <rect
+                x="-38"
+                y="-10"
+                width="76"
+                height="20"
+                rx="10"
+                fill="#047857"
+                stroke="#fffdf9"
+                strokeWidth="1.4"
+              />
+              <text
+                x="0"
+                y="3.5"
+                textAnchor="middle"
+                fontSize="9.5"
+                fontWeight="800"
+                fill="#ffffff"
+              >
+                {fromTableId} → {toTableId}
+              </text>
+            </g>
+          </g>
+        );
+      })()}
+
       {/* Calm Feud Separation Arcs (glow vibrantly when a feud table is hovered/selected) */}
       {feudArcs.map((arc) => {
         if (arc.sameTableCollision) {

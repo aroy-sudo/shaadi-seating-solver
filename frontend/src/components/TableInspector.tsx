@@ -6,13 +6,16 @@ import {
   ArrowRight,
   Check,
   Clock,
+  Flame,
   Lock,
   LockOpen,
+  LocateFixed,
   ShieldCheck,
   Users,
   X,
   Zap,
 } from "lucide-react";
+import type { Party } from "@/lib/contracts";
 import {
   PartyConstraintBadges,
   ThermalZoneBadge,
@@ -34,6 +37,8 @@ interface TableInspectorProps {
   onSelectTable: (tableId: string) => void;
   onClose?: () => void;
   onSwitchToChaos?: () => void;
+  mappingPartyId?: string | null;
+  onToggleMapOnHall?: (party: Party, sourceTableId: string) => void;
 }
 
 export function TableInspector({
@@ -41,6 +46,8 @@ export function TableInspector({
   onSelectTable,
   onClose,
   onSwitchToChaos,
+  mappingPartyId = null,
+  onToggleMapOnHall,
 }: TableInspectorProps) {
   const {
     event,
@@ -48,6 +55,7 @@ export function TableInspector({
     activePlan,
     canonicalPlan,
     canonicalStrategy,
+    constraintStats,
     selectedStrategy,
     setSelectedStrategy,
     isPolling,
@@ -144,8 +152,17 @@ export function TableInspector({
   );
 
   if (!summary) {
+    const warmSeats = constraintStats?.warmSeatsCapacity ?? 180;
+    const elderSeats = constraintStats?.elderSeatCost ?? 229;
+    const warmCoveragePct = Math.min(
+      100,
+      Math.round((warmSeats / Math.max(1, elderSeats)) * 100)
+    );
+    const totalRivals = constraintStats?.totalFeudPairs ?? 8;
+    const accessibleCount = constraintStats?.accessibleTableCount ?? 17;
+
     return (
-      <div className="p-4 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 space-y-3.5">
         <div className="flex items-center gap-2 text-sm font-bold text-[#0d2824]">
           {activeJob ? (
             <ShieldCheck className="h-4 w-4 text-[#047857]" />
@@ -157,6 +174,40 @@ export function TableInspector({
               ? "Click a table to view seats"
               : "Run Initial Solve first"}
           </span>
+        </div>
+
+        {/* Visual Hall Scarcity Proof */}
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[#fbf9f4] p-3 space-y-2 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#8a5105]">
+              <Flame className="h-3.5 w-3.5 text-[#c27d18]" />
+              Why Seating Here Is Hard
+            </span>
+            <span className="font-mono text-[11px] font-bold text-[#8a5105]">
+              {warmSeats} warm / {elderSeats} elder seats
+            </span>
+          </div>
+          <div className="h-2.5 w-full rounded-full bg-[#fae8e8] border border-[#fecaca] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#c27d18] transition-all duration-300"
+              style={{ width: `${warmCoveragePct}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-[var(--ink-secondary)]">
+            <span>Rows 1–2 heated seats ({warmCoveragePct}%)</span>
+            <span className="text-[#b91c1c] font-semibold">
+              {Math.max(0, elderSeats - warmSeats)} compete for spillover
+            </span>
+          </div>
+          <div className="pt-1 flex flex-wrap gap-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-1 rounded-md bg-white border border-[var(--border-subtle)] px-2 py-0.5 font-medium text-[#047857]">
+              <Accessibility className="h-3 w-3" />
+              {accessibleCount} Wheelchair Tables
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md bg-white border border-[var(--border-subtle)] px-2 py-0.5 font-medium text-[#8e2638]">
+              {totalRivals} Rival Pairs Apart
+            </span>
+          </div>
         </div>
 
         <div className="space-y-1.5">
@@ -348,7 +399,11 @@ export function TableInspector({
                 onMouseEnter={() => setHoveredPartyId(party.partyId)}
                 onMouseLeave={() => setHoveredPartyId(null)}
                 className={`p-3.5 space-y-2 transition-colors ${
-                  hoveredPartyId === party.partyId ? "bg-[#faf7f0]" : "bg-white"
+                  mappingPartyId === party.partyId
+                    ? "bg-[#ecfdf5]/55 ring-1 ring-inset ring-[#047857]"
+                    : hoveredPartyId === party.partyId
+                    ? "bg-[#fff8e8] ring-1 ring-inset ring-[#e3b65b]"
+                    : "bg-white"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -418,6 +473,25 @@ export function TableInspector({
                       </button>
                     )}
 
+                    {/* Lock / Visual Map / Dropdown Move Controls */}
+                    {onToggleMapOnHall && (
+                      <button
+                        type="button"
+                        disabled={isPolling}
+                        onClick={() => onToggleMapOnHall(party, table.tableId)}
+                        className={`tactile-btn inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11.5px] font-semibold disabled:opacity-50 ${
+                          mappingPartyId === party.partyId
+                            ? "border-[#047857] bg-[#047857] text-white"
+                            : "border-[#6ee7b7] bg-[#ecfdf5] text-[#065f46] hover:bg-[#d1fae5]"
+                        }`}
+                      >
+                        <LocateFixed className="h-3 w-3" />
+                        {mappingPartyId === party.partyId
+                          ? "Pick Target..."
+                          : "Map on Hall"}
+                      </button>
+                    )}
+
                     <select
                       aria-label={`Move ${party.name} to another table`}
                       value={draftTarget}
@@ -428,7 +502,7 @@ export function TableInspector({
                           [party.partyId]: e.target.value,
                         }))
                       }
-                      className="flex-1 min-w-[140px] rounded-lg border border-[var(--border-subtle)] bg-white px-2 py-1 text-base sm:text-[11.5px] text-[var(--ink-primary)]"
+                      className="flex-1 min-w-[120px] rounded-lg border border-[var(--border-subtle)] bg-white px-2 py-1 text-base sm:text-[11.5px] text-[var(--ink-primary)]"
                     >
                       <option value="">Move &amp; lock to...</option>
                       {event.tables

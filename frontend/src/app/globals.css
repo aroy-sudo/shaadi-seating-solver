@@ -122,7 +122,28 @@ body {
 }
 
 .svg-smooth-fill {
-  transition: fill 260ms var(--ease-out), stroke 260ms var(--ease-out), opacity 180ms ease;
+  transition:
+    fill 280ms var(--ease-out),
+    stroke 280ms var(--ease-out),
+    stroke-dashoffset 450ms var(--ease-out),
+    opacity 200ms ease;
+}
+
+@keyframes heaterBreathe {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.svg-heater-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: heaterBreathe 4.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -139,6 +160,7 @@ body {
   .svg-pulse-ring,
   .svg-move-flow,
   .svg-shift-halo,
+  .svg-heater-breathe,
   .svg-smooth-fill {
     animation: none !important;
     transition: none !important;

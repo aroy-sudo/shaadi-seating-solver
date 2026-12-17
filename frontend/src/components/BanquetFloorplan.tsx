@@ -14,15 +14,23 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import type { ChangeDiff, ShaadiEvent } from "@/lib/contracts";
-import { buildTableSummaries, formatPartyCounts } from "@/lib/seatingUtils";
+import type { ChangeDiff, Party, ShaadiEvent } from "@/lib/contracts";
+import {
+  buildTableSummaries,
+  formatPartyCounts,
+  partySeatCost,
+  type PinValidationResult,
+} from "@/lib/seatingUtils";
 import { ZONE_STYLES } from "@/lib/theme";
 import { FloorplanOverlayLayer } from "./floorplan/FloorplanOverlayLayer";
 import { FloorplanTableNode } from "./floorplan/FloorplanTableNode";
 import {
+  buildCompanionArcs,
   buildFeudArcs,
+  buildMappingPreviewArrow,
   buildMoveArcs,
   type FloorplanLens,
+  type MappingRole,
 } from "./floorplan/floorplanTypes";
 import { FloorplanVenueLayer } from "./floorplan/FloorplanVenueLayer";
 
@@ -43,6 +51,13 @@ interface BanquetFloorplanProps {
   showLensToolbar?: boolean;
   isSolving?: boolean;
   solvingMessage?: string | null;
+  mappingParty?: {
+    party: Party;
+    sourceTableId: string;
+  } | null;
+  mappingValidationByTableId?: Map<string, PinValidationResult> | null;
+  onSelectMappingTarget?: (targetTableId: string) => void;
+  onCancelMapping?: () => void;
 }
 
 const LENS_OPTIONS: {
@@ -85,8 +100,8 @@ const SIDE_LEGEND = [
   { label: "Colleagues", color: "#5e6862" },
 ];
 
-// Tighter crop inside the 1200x800 venue to maximize table readability at 100% zoom
-const FIT_MARGIN_X = 18;
+// Tighter crop inside the 1200x800 venue to maximize table readability while keeping Row 1–Row 5 labels
+const FIT_MARGIN_X = 6;
 const FIT_MARGIN_Y = 10;
 
 export function BanquetFloorplan({
@@ -104,6 +119,10 @@ export function BanquetFloorplan({
   showLensToolbar = true,
   isSolving = false,
   solvingMessage = null,
+  mappingParty = null,
+  mappingValidationByTableId = null,
+  onSelectMappingTarget,
+  onCancelMapping,
 }: BanquetFloorplanProps) {
   const [zoom, setZoom] = useState<number>(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -179,6 +198,39 @@ export function BanquetFloorplan({
     [changeDiff, tablesById]
   );
 
+  const companionArcs = useMemo(() => {
+    if (mappingParty || lens !== "GROUPS") return [];
+    return buildCompanionArcs(event.tables, summaries, activeFocusTableId, 4);
+  }, [mappingParty, lens, event.tables, summaries, activeFocusTableId]);
+
+  const validMappingTargetCount = useMemo(() => {
+    if (!mappingParty || !mappingValidationByTableId) return 0;
+    let count = 0;
+    for (const [tid, res] of mappingValidationByTableId.entries()) {
+      if (tid !== mappingParty.sourceTableId && res.valid) count++;
+    }
+    return count;
+  }, [mappingParty, mappingValidationByTableId]);
+
+  const mappingCandidateId = hoveredTableId ?? focusedTableId;
+  const mappingPreview = useMemo(() => {
+    if (!mappingParty || !mappingCandidateId || !mappingValidationByTableId) {
+      return null;
+    }
+    const check = mappingValidationByTableId.get(mappingCandidateId);
+    if (!check?.valid) return null;
+    const arrow = buildMappingPreviewArrow(
+      tablesById.get(mappingParty.sourceTableId),
+      tablesById.get(mappingCandidateId)
+    );
+    if (!arrow) return null;
+    return {
+      fromTableId: mappingParty.sourceTableId,
+      toTableId: mappingCandidateId,
+      arrow,
+    };
+  }, [mappingParty, mappingCandidateId, mappingValidationByTableId, tablesById]);
+
   const accessibleTableCount = useMemo(
     () => event.tables.filter((t) => t.wheelchairAccessible).length,
     [event.tables]
@@ -236,9 +288,36 @@ export function BanquetFloorplan({
       aria-label="Banquet Hall 2D Seating Floorplan"
       className="rounded-xl border border-[var(--border-subtle)] bg-white overflow-hidden flex flex-col"
     >
-      {/* Clean Lens & Zoom Bar */}
-      <div className="border-b border-[var(--border-subtle)] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 bg-[#f8f5ee]">
-        {showLensToolbar && onLensChange ? (
+      {/* Clean Lens / Active Mapping & Zoom Bar (constant height, zero layout shift) */}
+      <div
+        className={`border-b px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 ${
+          mappingParty
+            ? "border-[#047857]/25 bg-[#ecfdf5]"
+            : "border-[var(--border-subtle)] bg-[#f8f5ee]"
+        }`}
+      >
+        {mappingParty ? (
+          <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2 text-xs text-[#065f46]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="h-2 w-2 rounded-full bg-[#047857] shrink-0" />
+              <span className="truncate">
+                Mapping <strong className="font-bold">{mappingParty.party.name}</strong> (
+                {partySeatCost(mappingParty.party)} seats) from{" "}
+                <strong className="font-mono">{mappingParty.sourceTableId}</strong> — click a green table (
+                <strong className="tabular-nums">{validMappingTargetCount}</strong> compatible)
+              </span>
+            </div>
+            {onCancelMapping && (
+              <button
+                type="button"
+                onClick={onCancelMapping}
+                className="tactile-btn rounded-md border border-[#047857]/30 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#065f46] hover:bg-[#d1fae5] shrink-0"
+              >
+                Cancel (Esc)
+              </button>
+            )}
+          </div>
+        ) : showLensToolbar && onLensChange ? (
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5 w-full sm:w-auto">
             <span className="hidden md:inline text-xs font-semibold text-[var(--ink-secondary)] mr-0.5">
               Show:
@@ -322,7 +401,7 @@ export function BanquetFloorplan({
         </div>
       </div>
 
-      {/* Top-View Architectural Banquet SVG Canvas (Viewport-fitted so entire hall stays in view on laptops) */}
+      {/* Top-View Architectural Banquet SVG Canvas (Viewport-fitted so entire hall + bottom status fit inside laptop fold) */}
       <div
         className={`relative w-full bg-[#fffdf9] select-none flex items-center justify-center ${
           zoom > 1 ? (isDragging ? "cursor-grabbing touch-none" : "cursor-grab touch-none") : ""
@@ -382,12 +461,21 @@ export function BanquetFloorplan({
           ref={svgRef}
           viewBox={`${vbX} ${vbY} ${vbWidth} ${vbHeight}`}
           preserveAspectRatio="xMidYMid meet"
-          className="block w-full h-auto aspect-[3/2] lg:h-[clamp(370px,calc(100dvh-210px),680px)] lg:aspect-auto"
+          className="block w-full h-auto aspect-[3/2] lg:h-[clamp(350px,calc(100dvh-238px),660px)] lg:aspect-auto"
         >
           <FloorplanVenueLayer event={event} lens={lens} />
 
           {event.tables.map((table) => {
             const isMatch = spotlightTableIds?.has(table.tableId) ?? false;
+            let mappingRole: MappingRole | null = null;
+            if (mappingParty) {
+              if (table.tableId === mappingParty.sourceTableId) {
+                mappingRole = "SOURCE";
+              } else {
+                const check = mappingValidationByTableId?.get(table.tableId);
+                mappingRole = check?.valid ? "VALID_TARGET" : "INVALID_TARGET";
+              }
+            }
             return (
               <FloorplanTableNode
                 key={table.tableId}
@@ -405,9 +493,14 @@ export function BanquetFloorplan({
                 isDimmed={hasSpotlight && !isMatch}
                 isSpotlighted={hasSpotlight && isMatch}
                 isStrategyChanged={changedTableIds?.has(table.tableId) ?? false}
+                mappingRole={mappingRole}
                 onSelect={(tid) => {
                   if (didPanRef.current) {
                     didPanRef.current = false;
+                    return;
+                  }
+                  if (mappingParty && onSelectMappingTarget) {
+                    onSelectMappingTarget(tid);
                     return;
                   }
                   onSelectTable(tid);
@@ -422,6 +515,8 @@ export function BanquetFloorplan({
             lens={lens}
             feudArcs={feudArcs}
             moveArcs={moveArcs}
+            companionArcs={companionArcs}
+            mappingPreview={mappingPreview}
             highlightedMovePartyId={highlightedMovePartyId}
             focusTableId={activeFocusTableId}
             addedTableIds={addedTableIds}
@@ -440,7 +535,24 @@ export function BanquetFloorplan({
 
       {/* Non-Blocking Bottom Bar: Live Table Hover Summary OR Plain-English Legend */}
       <div className="border-t border-[var(--border-subtle)] px-3 sm:px-4 py-2 bg-[#f8f5ee] min-h-[38px] flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11.5px] text-[var(--ink-secondary)]">
-        {tooltipSummary ? (
+        {mappingParty && tooltipSummary && tooltipTableId ? (
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+            {tooltipTableId === mappingParty.sourceTableId ? (
+              <span className="font-semibold text-[#8a5105]">
+                {tooltipTableId} is {mappingParty.party.name}&apos;s current table — click any green table on the hall to reassign.
+              </span>
+            ) : mappingValidationByTableId?.get(tooltipTableId)?.valid ? (
+              <span className="font-semibold text-[#047857]">
+                Click {tooltipSummary.table.tableId} ({tooltipSummary.table.capacity - tooltipSummary.seatsUsed} open chairs) to move & pin {mappingParty.party.name} here →
+              </span>
+            ) : (
+              <span className="font-semibold text-[#b91c1c]">
+                Cannot move to {tooltipSummary.table.tableId}:{" "}
+                {mappingValidationByTableId?.get(tooltipTableId)?.reason ?? "Constraint conflict"}
+              </span>
+            )}
+          </div>
+        ) : tooltipSummary ? (
           <div className="w-full flex flex-wrap items-center justify-between gap-2 text-[var(--ink-primary)]">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span className="font-bold text-[#0d2824]">
@@ -465,25 +577,33 @@ export function BanquetFloorplan({
               )}
             </div>
             <span className="hidden md:inline text-[11px] font-semibold text-[#8a5105] shrink-0">
-              Click table to inspect or edit →
+              {lens === "GROUPS" && companionArcs.length > 0
+                ? `${companionArcs.length} nearby same-side links shown`
+                : "Click table to inspect or map →"}
             </span>
           </div>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {lens === "GROUPS" ? (
-                SIDE_LEGEND.map((item) => (
-                  <span
-                    key={item.label}
-                    className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]"
-                  >
+                <>
+                  {SIDE_LEGEND.map((item) => (
                     <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: item.color }}
-                    />
-                    {item.label}
+                      key={item.label}
+                      className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]"
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      {item.label}
+                    </span>
+                  ))}
+                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)]">
+                    <span className="h-0.5 w-4 border-t-2 border-dashed border-[#5d5246]" />
+                    Dotted links: nearby same-side tables
                   </span>
-                ))
+                </>
               ) : lens === "FEUDS_MOVES" ? (
                 <>
                   <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">

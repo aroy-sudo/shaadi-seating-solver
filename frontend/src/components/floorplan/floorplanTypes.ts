@@ -1,6 +1,6 @@
 import type { ChangeDiff, MoveRecord, ShaadiEvent, Table } from "@/lib/contracts";
 import type { TableOccupancySummary } from "@/lib/seatingUtils";
-import { getMacroSideColor } from "@/lib/theme";
+import { getMacroSideColor, getMacroSideTint } from "@/lib/theme";
 
 export type FloorplanLens =
   | "THERMAL"
@@ -41,6 +41,18 @@ export interface MoveArc {
   arrow: TrimmedMoveArrow;
 }
 
+export type MappingRole = "SOURCE" | "VALID_TARGET" | "INVALID_TARGET";
+
+export interface CompanionArc {
+  key: string;
+  from: Table;
+  to: Table;
+  color: string;
+  group: string;
+  distance: number;
+  arrow: TrimmedMoveArrow;
+}
+
 const TABLE_ARROW_TRIM_RADIUS = 41;
 
 export function getTableVisualStyle(
@@ -64,11 +76,11 @@ export function getTableVisualStyle(
         ? "#256d8c"
         : "#7a7367",
       circleFill: summary?.hasElderInDraught
-        ? "#fff4f2"
+        ? "#fee8e8"
         : table.zone === "WARM_HEATER"
-        ? "#fff9ea"
+        ? "#fff4d8"
         : table.zone === "DRAUGHT" || table.nearDraught
-        ? "#ebf6fc"
+        ? "#e4f3fc"
         : "#ffffff",
     };
   }
@@ -76,7 +88,7 @@ export function getTableVisualStyle(
   if (lens === "GROUPS" && summary?.dominantGroup) {
     return {
       ringStroke: getMacroSideColor(summary.dominantGroup),
-      circleFill: "#ffffff",
+      circleFill: getMacroSideTint(summary.dominantGroup),
     };
   }
 
@@ -88,9 +100,9 @@ export function getTableVisualStyle(
         ? "#c27d18"
         : "#b0a799",
       circleFill: table.wheelchairAccessible
-        ? "#eaf9f2"
+        ? "#dff6eb"
         : summary?.hasPinned || summary?.hasVip
-        ? "#fff9ea"
+        ? "#fff4d6"
         : "#faf8f4",
     };
   }
@@ -107,9 +119,9 @@ export function getTableVisualStyle(
           : "#989082",
       circleFill:
         repair.isMovedTo || repair.hasNewParty
-          ? "#e6f8ef"
+          ? "#d8f5e8"
           : repair.isMovedFrom
-          ? "#fff7e3"
+          ? "#fef2d4"
           : "#ffffff",
     };
   }
@@ -266,4 +278,49 @@ export function buildMoveArcs(
   }
 
   return arcs;
+}
+
+/** Connects a focused table node to its nearest same-family-side tables when inspecting relationships. */
+export function buildCompanionArcs(
+  tables: Table[],
+  summaries: Map<string, TableOccupancySummary>,
+  focusTableId: string | null | undefined,
+  maxLinks = 4
+): CompanionArc[] {
+  if (!focusTableId) return [];
+  const focusTable = tables.find((t) => t.tableId === focusTableId);
+  const focusGroup = summaries.get(focusTableId)?.dominantGroup;
+  if (!focusTable || !focusGroup) return [];
+
+  const color = getMacroSideColor(focusGroup);
+  return tables
+    .filter(
+      (t) =>
+        t.tableId !== focusTableId &&
+        summaries.get(t.tableId)?.dominantGroup === focusGroup
+    )
+    .map((to) => ({
+      to,
+      distance: Math.hypot(to.x - focusTable.x, to.y - focusTable.y),
+    }))
+    .sort((a, b) => a.distance - b.distance || a.to.tableId.localeCompare(b.to.tableId))
+    .slice(0, maxLinks)
+    .map(({ to, distance }) => ({
+      key: `comp-${focusTable.tableId}-${to.tableId}`,
+      from: focusTable,
+      to,
+      color,
+      group: focusGroup,
+      distance,
+      arrow: computeTrimmedMoveArrow(focusTable, to, 0, false),
+    }));
+}
+
+/** Computes a preview mapping arrow between source and candidate tables for click-to-map mode. */
+export function buildMappingPreviewArrow(
+  fromTable: Table | undefined,
+  toTable: Table | undefined
+): TrimmedMoveArrow | null {
+  if (!fromTable || !toTable || fromTable.tableId === toTable.tableId) return null;
+  return computeTrimmedMoveArrow(fromTable, toTable, 0, false);
 }

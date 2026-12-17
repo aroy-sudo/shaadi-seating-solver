@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_EVENT_400, SAMPLE_JOB_RESULT } from "@/lib/contracts";
-import { buildFeudArcs, buildMoveArcs, computeTrimmedMoveArrow } from "./floorplanTypes";
+import { buildTableSummaries } from "@/lib/seatingUtils";
+import {
+  buildCompanionArcs,
+  buildFeudArcs,
+  buildMappingPreviewArrow,
+  buildMoveArcs,
+  computeTrimmedMoveArrow,
+} from "./floorplanTypes";
 
 describe("Floorplan geometry & feud arc visibility", () => {
   const tablesById = new Map(SAMPLE_EVENT_400.tables.map((t) => [t.tableId, t]));
@@ -97,5 +104,33 @@ describe("Floorplan geometry & feud arc visibility", () => {
     );
     expect(moveArcs).toHaveLength(2);
     expect(moveArcs[0].arrow.pathD).not.toBe(moveArcs[1].arrow.pathD);
+  });
+
+  it("links a focused table to nearest same-family-side tables up to the cap", () => {
+    const summaries = buildTableSummaries(
+      SAMPLE_EVENT_400.tables,
+      SAMPLE_EVENT_400.parties,
+      balanced
+    );
+    const arcs = buildCompanionArcs(SAMPLE_EVENT_400.tables, summaries, "T08", 4);
+    expect(arcs.length).toBeGreaterThan(0);
+    expect(arcs.length).toBeLessThanOrEqual(4);
+    const focusGroup = summaries.get("T08")?.dominantGroup;
+    for (const arc of arcs) {
+      expect(arc.to.tableId).not.toBe("T08");
+      expect(summaries.get(arc.to.tableId)?.dominantGroup).toBe(focusGroup);
+    }
+    for (let i = 1; i < arcs.length; i++) {
+      expect(arcs[i].distance).toBeGreaterThanOrEqual(arcs[i - 1].distance);
+    }
+  });
+
+  it("builds a mapping preview arrow only when source and destination differ", () => {
+    const t05 = tablesById.get("T05")!;
+    const t23 = tablesById.get("T23")!;
+    expect(buildMappingPreviewArrow(t05, t05)).toBeNull();
+    const preview = buildMappingPreviewArrow(t05, t23);
+    expect(preview).not.toBeNull();
+    expect(preview!.pathD).toContain("M ");
   });
 });

@@ -116,6 +116,14 @@ export function getMacroSideColor(group: string): string {
   return "#5e6862"; // Warm Pewter Slate
 }
 
+export function getMacroSideTint(group: string): string {
+  if (group === "VIP_FAMILY") return "#fef3d6";
+  if (group === "GROOM_FAMILY" || group === "GROOM_EXTENDED") return "#e8eef8";
+  if (group === "BRIDE_FAMILY" || group === "BRIDE_EXTENDED") return "#fae8ec";
+  if (group === "GROOM_FRIENDS" || group === "BRIDE_FRIENDS") return "#e4f4ee";
+  return "#eef0ef";
+}
+
 export const DEFAULT_STRATEGY: SolverStrategy = "BALANCED";
 
 export const STRATEGY_ORDER: string[] = [

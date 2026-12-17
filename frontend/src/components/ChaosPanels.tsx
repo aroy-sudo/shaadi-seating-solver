@@ -11,6 +11,7 @@ import type {
   SeatingJob,
   ShaadiEvent,
 } from "@/lib/contracts";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { formatPartyCounts, type DisruptionComparison } from "@/lib/seatingUtils";
 
 interface UnseatedSolvePromptProps {
@@ -269,18 +270,18 @@ export function LateRsvpRepairPanel({
         <div className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[#f8f5ee] text-center text-xs tabular-nums">
           <div className="p-2.5">
             <div className="text-[11px] text-[var(--ink-secondary)]">
-              New seated
+              New guests seated
             </div>
             <div className="font-mono font-bold text-[#047857] mt-0.5">
-              +{lateRsvpDiff.newGuestsSeated}
+              +<AnimatedNumber value={lateRsvpDiff.newGuestsSeated} decimals={0} />
             </div>
           </div>
           <div className="p-2.5">
             <div className="text-[11px] text-[var(--ink-secondary)]">
-              Parties moved
+              Families moved
             </div>
             <div className="font-mono font-bold text-[#0d2824] mt-0.5">
-              {lateRsvpDiff.existingPartiesMoved}
+              <AnimatedNumber value={lateRsvpDiff.existingPartiesMoved} decimals={0} />
             </div>
           </div>
           <div className="p-2.5">
@@ -288,7 +289,7 @@ export function LateRsvpRepairPanel({
               Guests moved
             </div>
             <div className="font-mono font-bold text-[#0d2824] mt-0.5">
-              {lateRsvpDiff.existingGuestsMoved}
+              <AnimatedNumber value={lateRsvpDiff.existingGuestsMoved} decimals={0} />
             </div>
           </div>
         </div>

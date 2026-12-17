@@ -7,6 +7,7 @@ import { ZONE_STYLES } from "@/lib/theme";
 import {
   getTableVisualStyle,
   type FloorplanLens,
+  type MappingRole,
   type RepairFlags,
 } from "./floorplanTypes";
 
@@ -21,6 +22,7 @@ interface FloorplanTableNodeProps {
   isDimmed: boolean;
   isSpotlighted: boolean;
   isStrategyChanged?: boolean;
+  mappingRole?: MappingRole | null;
   onSelect: (tableId: string) => void;
   onHoverChange: (tableId: string | null) => void;
   onFocusChange: (tableId: string | null) => void;
@@ -40,6 +42,7 @@ export function FloorplanTableNode({
   isDimmed,
   isSpotlighted,
   isStrategyChanged = false,
+  mappingRole = null,
   onSelect,
   onHoverChange,
   onFocusChange,
@@ -72,6 +75,7 @@ export function FloorplanTableNode({
     table.wheelchairAccessible ? "wheelchair accessible" : null,
     summary?.hasPinned ? "pinned VIP" : null,
     summary?.hasElderInDraught ? "elder near cold entrance" : null,
+    mappingRole === "VALID_TARGET" ? "valid drop target for mapping family" : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -79,7 +83,7 @@ export function FloorplanTableNode({
   return (
     <g
       transform={`translate(${table.x}, ${table.y})`}
-      opacity={isDimmed ? 0.2 : 1}
+      opacity={isDimmed || mappingRole === "INVALID_TARGET" ? 0.24 : 1}
       onPointerDown={() => {
         pointerDownRef.current = true;
       }}
@@ -150,6 +154,36 @@ export function FloorplanTableNode({
           fill="none"
           stroke="#c27d18"
           strokeWidth="3"
+        />
+      )}
+
+      {/* Interactive Click-to-Map Family Target / Source Halo */}
+      {mappingRole === "VALID_TARGET" && (
+        <>
+          {isHovered && (
+            <circle cx="0" cy="0" r="43" fill="#047857" fillOpacity="0.14" />
+          )}
+          <circle
+            cx="0"
+            cy="0"
+            r="46"
+            fill="none"
+            stroke="#047857"
+            strokeWidth={isHovered ? "3.4" : "2.4"}
+            strokeDasharray={isHovered ? undefined : "5 3"}
+          />
+        </>
+      )}
+
+      {mappingRole === "SOURCE" && (
+        <circle
+          cx="0"
+          cy="0"
+          r="46"
+          fill="none"
+          stroke="#c27d18"
+          strokeWidth="2.8"
+          strokeDasharray="5 3"
         />
       )}
 

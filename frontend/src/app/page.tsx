@@ -11,6 +11,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
 import {
   BanquetFloorplan,
   type FloorplanLens,
@@ -24,7 +25,12 @@ import { PrintableTableCards } from "@/components/PrintableTableCards";
 import { TableInspector } from "@/components/TableInspector";
 import { useShaadi } from "@/context/ShaadiProvider";
 import { CHAOS_PRESETS } from "@/lib/chaosPresets";
+import type { Party } from "@/lib/contracts";
 import { downloadSeatingCsv } from "@/lib/seatingExport";
+import {
+  canPinPartyToTable,
+  type PinValidationResult,
+} from "@/lib/seatingUtils";
 import { STRATEGY_META, STRATEGY_ORDER } from "@/lib/theme";
 
 const LENS_KEYS: FloorplanLens[] = [
@@ -82,6 +88,10 @@ function FloorplanWorkspace() {
     null
   );
   const [peekBeforeChaos, setPeekBeforeChaos] = useState(false);
+  const [mappingState, setMappingState] = useState<{
+    party: Party;
+    sourceTableId: string;
+  } | null>(null);
 
   const prevSnapshotRef = useRef<{
     jobId: string;
@@ -109,6 +119,7 @@ function FloorplanWorkspace() {
     setPeekBeforeChaos(false);
     setHighlightedMovePartyId(null);
     setHoveredMovePartyId(null);
+    setMappingState(null);
     if (
       activeJob?.mode === "LATE_RSVP" &&
       (activeJob.changeDiff?.moves.length || lastAddedPartyIds.length > 0)
@@ -121,6 +132,12 @@ function FloorplanWorkspace() {
     activeJob?.changeDiff?.moves.length,
     lastAddedPartyIds.length,
   ]);
+
+  useEffect(() => {
+    if (selectedStrategy !== canonicalStrategy) {
+      setMappingState(null);
+    }
+  }, [selectedStrategy, canonicalStrategy]);
 
   useEffect(() => {
     if (!activeJob || !activePlan) {
@@ -184,13 +201,14 @@ function FloorplanWorkspace() {
       } else if (e.key >= "1" && e.key <= "4") {
         setLens(LENS_KEYS[Number(e.key) - 1]);
       } else if (e.key === "Escape") {
-        if (spotlightQuery) setSpotlightQuery("");
+        if (mappingState) setMappingState(null);
+        else if (spotlightQuery) setSpotlightQuery("");
         else if (selectedTableId) router.replace("/", { scroll: false });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [router, selectedTableId, spotlightQuery]);
+  }, [router, selectedTableId, spotlightQuery, mappingState]);
 
   const spotlightTableIds = useMemo(() => {
     const q = spotlightQuery.trim().toLowerCase();
@@ -217,7 +235,78 @@ function FloorplanWorkspace() {
     return matched;
   }, [spotlightQuery, event, activePlan]);
 
+  const activeMappingState =
+    mappingState &&
+    !peekBeforeChaos &&
+    selectedStrategy === canonicalStrategy &&
+    activeJob?.status === "SUCCEEDED"
+      ? mappingState
+      : null;
+
+  const mappingValidationByTableId = useMemo(() => {
+    if (!activeMappingState || !event || !activePlan) return null;
+    const map = new Map<string, PinValidationResult>();
+    for (const table of event.tables) {
+      map.set(
+        table.tableId,
+        canPinPartyToTable(
+          activeMappingState.party,
+          table,
+          event.parties,
+          activePlan.assignments
+        )
+      );
+    }
+    return map;
+  }, [activeMappingState, event, activePlan]);
+
   if (!event) return null;
+
+  const handleToggleMapOnHall = (party: Party, sourceTableId: string) => {
+    setMappingState((prev) => {
+      if (prev?.party.partyId === party.partyId) return null;
+      if (typeof window !== "undefined" && window.innerWidth < 1280) {
+        const prefersReduced = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+        window.scrollTo({
+          top: 0,
+          behavior: prefersReduced ? "auto" : "smooth",
+        });
+      }
+      return { party, sourceTableId };
+    });
+  };
+
+  const handleSelectMappingTarget = async (targetTableId: string) => {
+    if (!activeMappingState || !activeJob || activeJob.status !== "SUCCEEDED") {
+      setMappingState(null);
+      return;
+    }
+    if (targetTableId === activeMappingState.sourceTableId) {
+      setMappingState(null);
+      return;
+    }
+    const check = mappingValidationByTableId?.get(targetTableId);
+    if (!check?.valid) return;
+
+    const targetParty = activeMappingState.party;
+    setMappingState(null);
+    const updated = await runRsvpPatch({
+      baseJobId: activeJob.jobId,
+      updatedParties: [
+        {
+          partyId: targetParty.partyId,
+          pinnedTableId: targetTableId,
+        },
+      ],
+    });
+    if (updated?.status === "SUCCEEDED") {
+      router.replace(`/?table=${encodeURIComponent(targetTableId)}`, {
+        scroll: false,
+      });
+    }
+  };
 
   const handleSelectTable = (
     tableId: string,
@@ -424,9 +513,24 @@ function FloorplanWorkspace() {
           <span>
             Elders Near Heaters:{" "}
             <strong className="font-mono">
-              {metrics ? `${metrics.eldersInWarmZonePct}%` : "—"}
+              {metrics ? (
+                <AnimatedNumber value={metrics.eldersInWarmZonePct} suffix="%" />
+              ) : (
+                "—"
+              )}
             </strong>
           </span>
+          {metrics && (
+            <span
+              aria-hidden="true"
+              className="hidden md:inline-block h-1.5 w-14 rounded-full bg-[#f2e8d2] overflow-hidden"
+            >
+              <span
+                className="block h-full rounded-full bg-[#c27d18] transition-all duration-300"
+                style={{ width: `${Math.min(100, metrics.eldersInWarmZonePct)}%` }}
+              />
+            </span>
+          )}
           {activePlan && eldersInDraught > 0 && firstDraughtElderTableId && (
             <button
               type="button"
@@ -441,11 +545,34 @@ function FloorplanWorkspace() {
           )}
         </span>
 
-        <span className="text-[#047857] font-medium">
-          Wheelchairs:{" "}
-          <strong className="font-mono">
-            {metrics ? `${metrics.wheelchairCompliancePct}%` : "—"}
-          </strong>
+        <span className="inline-flex items-center gap-1.5 text-[#047857] font-medium">
+          <span>
+            Wheelchairs:{" "}
+            <strong className="font-mono">
+              {metrics ? (
+                <AnimatedNumber
+                  value={metrics.wheelchairCompliancePct}
+                  decimals={0}
+                  suffix="%"
+                />
+              ) : (
+                "—"
+              )}
+            </strong>
+          </span>
+          {metrics && (
+            <span
+              aria-hidden="true"
+              className="hidden md:inline-block h-1.5 w-10 rounded-full bg-[#dff2e9] overflow-hidden"
+            >
+              <span
+                className="block h-full rounded-full bg-[#047857] transition-all duration-300"
+                style={{
+                  width: `${Math.min(100, metrics.wheelchairCompliancePct)}%`,
+                }}
+              />
+            </span>
+          )}
         </span>
 
         <span className="text-[var(--ink-primary)] font-medium">
@@ -456,7 +583,9 @@ function FloorplanWorkspace() {
         </span>
 
         <span className="text-[var(--ink-secondary)] font-medium sm:ml-auto">
-          <strong className="font-mono text-[#047857]">{openChairs} open</strong>{" "}
+          <strong className="font-mono text-[#047857]">
+            <AnimatedNumber value={openChairs} decimals={0} /> open
+          </strong>{" "}
           of {metrics?.totalCapacity ?? totalCapacity} seats
         </span>
       </div>
@@ -503,6 +632,10 @@ function FloorplanWorkspace() {
             changedTableIds={strategyShiftNotice?.changedTables ?? null}
             isSolving={isPolling}
             solvingMessage={pollingMessage}
+            mappingParty={activeMappingState}
+            mappingValidationByTableId={mappingValidationByTableId}
+            onSelectMappingTarget={(tid) => void handleSelectMappingTarget(tid)}
+            onCancelMapping={() => setMappingState(null)}
           />
 
           {selectedTableId && (
@@ -580,6 +713,8 @@ function FloorplanWorkspace() {
                 onSelectTable={handleSelectTable}
                 onClose={selectedTableId ? handleClearTable : undefined}
                 onSwitchToChaos={() => setStudioTab("CHAOS")}
+                mappingPartyId={activeMappingState?.party.partyId ?? null}
+                onToggleMapOnHall={handleToggleMapOnHall}
               />
             ) : !activeJob || activeJob.status !== "SUCCEEDED" ? (
               <UnseatedSolvePrompt

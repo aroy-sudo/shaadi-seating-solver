@@ -10,21 +10,22 @@ interface FloorplanVenueLayerProps {
 }
 
 /**
- * Calm architectural venue base: warm alabaster paper, subtle zone washes
- * (Heated Sanctuary rows 1-2 vs frosted doorway draft pockets), and Mandap stage
- * without distracting grid lines or intersecting dashed circles.
+ * Calm architectural venue base: warm alabaster sheet, animated Patio Heaters (H1-H4)
+ * radiating warmth over Rows 1-2, chilled entrance double-door air pockets, and
+ * ceremonial Mandap & Stage at top center.
  */
 export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
   const stage = event.venue.stage;
   const isThermal = lens === "THERMAL";
+  const rowCoords = Array.from(new Set(event.tables.map((t) => t.y))).sort((a, b) => a - b);
 
   return (
     <>
       <defs>
         <radialGradient id="heaterGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#e5a229" stopOpacity="0.28" />
-          <stop offset="65%" stopColor="#ecc36a" stopOpacity="0.08" />
-          <stop offset="100%" stopColor="#fbf9f4" stopOpacity="0" />
+          <stop offset="0%" stopColor="#e5a229" stopOpacity="0.34" />
+          <stop offset="65%" stopColor="#ecc36a" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#fffdf9" stopOpacity="0" />
         </radialGradient>
         {[
           { id: "move-arrow", color: "#047857", size: 7.5 },
@@ -54,45 +55,95 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
         fill="#fffdf9"
       />
 
-      {/* Soft Heated Canopy Wash (Rows 1–2) */}
-      <g opacity={isThermal ? 1 : 0.28} className="pointer-events-none svg-smooth-fill">
+      {/* Architectural Left-Margin Row Coordinates (Row 1–Row 5) */}
+      <g className="pointer-events-none" aria-hidden="true">
+        {rowCoords.map((ry, index) => (
+          <g key={`row-${ry}`} transform={`translate(34, ${ry})`}>
+            <rect
+              x="-22"
+              y="-11"
+              width="44"
+              height="22"
+              rx="11"
+              fill="#f8f3e8"
+              stroke="#e0d6c5"
+              strokeWidth="1"
+            />
+            <text
+              x="0"
+              y="3.5"
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="700"
+              fill="#5d5246"
+            >
+              Row {index + 1}
+            </text>
+          </g>
+        ))}
+      </g>
+
+      {/* Soft Heated Canopy Wash & Living Patio Heaters (Rows 1–2) */}
+      <g opacity={isThermal ? 1 : 0.25} className="pointer-events-none svg-smooth-fill">
         <rect
-          x="44"
+          x="64"
           y="134"
-          width={event.venue.width - 88}
+          width={event.venue.width - 108}
           height="228"
           rx="18"
           fill="#fef5df"
-          fillOpacity="0.58"
+          fillOpacity="0.56"
         />
         {event.venue.heaters.map((h) => (
-          <circle
-            key={h.heaterId}
-            cx={h.x}
-            cy={h.y}
-            r={h.radius * 0.9}
-            fill="url(#heaterGlow)"
-          />
+          <g key={h.heaterId}>
+            <circle
+              cx={h.x}
+              cy={h.y + 12}
+              r={h.radius * 0.88}
+              fill="url(#heaterGlow)"
+              className={isThermal ? "svg-heater-breathe" : undefined}
+            />
+            {/* Compact Patio Heater Emblem Between Row 1 & Row 2 */}
+            <circle
+              cx={h.x}
+              cy={h.y + 13}
+              r="11"
+              fill="#0d2824"
+              stroke="#e3b65b"
+              strokeWidth="1.5"
+            />
+            <text
+              x={h.x}
+              y={h.y + 16.5}
+              textAnchor="middle"
+              fontSize="8.5"
+              fontWeight="800"
+              fill="#f8e8c3"
+            >
+              {h.heaterId}
+            </text>
+          </g>
         ))}
         <text
-          x="52"
+          x="74"
           y="124"
           fontSize="11.5"
           fontWeight="700"
           fill="#9b6209"
-          opacity="0.9"
+          opacity="0.92"
         >
-          Warm Heated Zone (Rows 1–2)
+          Heated Zone · 4 Patio Heaters (Rows 1–2)
         </text>
       </g>
 
-      {/* Frosted Entrance Cold Draft Pockets */}
+      {/* Frosted Entrance Cold Air Pockets + Architectural Doorway Frames */}
       {event.venue.draughtZones.map((dz) => {
         const centerX = dz.x + dz.width / 2;
+        const bottomY = dz.y + dz.height;
         return (
           <g
             key={dz.zoneId}
-            opacity={isThermal ? 1 : 0.32}
+            opacity={isThermal ? 1 : 0.3}
             className="pointer-events-none svg-smooth-fill"
           >
             <rect
@@ -104,17 +155,27 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
               fill="#e7f3fa"
               fillOpacity="0.72"
               stroke="#8ec2da"
-              strokeWidth="1.2"
+              strokeWidth="1.25"
+            />
+            {/* Architectural Door Threshold Bar + Upward Cool Breeze Arrows */}
+            <line
+              x1={centerX - 42}
+              y1={bottomY}
+              x2={centerX + 42}
+              y2={bottomY}
+              stroke="#195978"
+              strokeWidth="4"
+              strokeLinecap="round"
             />
             <text
               x={centerX}
-              y={dz.y + dz.height - 20}
+              y={bottomY - 19}
               textAnchor="middle"
-              fontSize="12.5"
-              fontWeight="600"
+              fontSize="12"
+              fontWeight="700"
               fill="#195978"
             >
-              ❄ {dz.label.replace(" Entrance Cold Draught", " Entrance (Cold Air)")}
+              ❄ {dz.label.replace(" Entrance Cold Draught", " Door (Cold Draft)")}
             </text>
           </g>
         );
