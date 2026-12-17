@@ -91,21 +91,20 @@ export default function SimulatorPage() {
 
   return (
     <div className="flex flex-col">
-      {/* Header + 3-Step Story Strip */}
-      <div className="border-b border-[var(--border-subtle)] bg-white px-4 sm:px-6 py-3.5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#0d2824]">
+      {/* Compact Header + 3-Step Story Strip */}
+      <div className="border-b border-[var(--border-subtle)] bg-white px-4 sm:px-6 py-2.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h1 className="text-base sm:text-lg font-bold tracking-[-0.02em] text-[#0d2824]">
               Late-RSVP Surprise Simulator
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-0.5 max-w-2xl">
-              Test what happens when guests turn up unexpectedly — the solver
-              fits them in without shuffling the whole room.
+            <p className="text-xs text-[var(--ink-secondary)]">
+              See how few tables move when unexpected guests or wheelchairs arrive.
             </p>
           </div>
           <Link
             href={selectedTableId ? `/?table=${selectedTableId}` : "/"}
-            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[#f8f5ee] px-3 py-1.5 text-xs font-semibold text-[#0d2824] hover:bg-[#ece6da]"
+            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#0d2824] hover:bg-[#ece6da]"
           >
             <span>Open Main Hall</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -115,7 +114,7 @@ export default function SimulatorPage() {
         {/* Crystal-clear 3-step visual flow */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
           <div
-            className={`rounded-lg border px-3 py-2 flex items-center gap-2 ${
+            className={`rounded-lg border px-2.5 py-1.5 flex items-center gap-2 ${
               isPatchReady
                 ? "border-[#a7e2c8] bg-[#e8f7f0] text-[#064e3b]"
                 : "border-[#efd29a] bg-[#fef5e2] text-[#704004]"
@@ -128,7 +127,7 @@ export default function SimulatorPage() {
           </div>
 
           <div
-            className={`rounded-lg border px-3 py-2 flex items-center gap-2 ${
+            className={`rounded-lg border px-2.5 py-1.5 flex items-center gap-2 ${
               isPatchReady && !lateRsvpDiff
                 ? "border-[#c27d18] bg-[#fef5e2] text-[#704004]"
                 : lateRsvpDiff
@@ -143,7 +142,7 @@ export default function SimulatorPage() {
           </div>
 
           <div
-            className={`rounded-lg border px-3 py-2 flex items-center gap-2 ${
+            className={`rounded-lg border px-2.5 py-1.5 flex items-center gap-2 ${
               lateRsvpDiff
                 ? "border-[#047857] bg-[#e8f7f0] text-[#064e3b]"
                 : "border-[var(--border-subtle)] bg-[#f8f5ee] text-[var(--ink-secondary)]"

@@ -24,9 +24,10 @@ Locked specification for **Role 3: Frontend & Demo Lead** (`frontend/` on `feat/
   - Collapsible/scrollable mobile navigation and responsive KPI strip (2-column grid on mobile, 5-column bar on desktop).
   - Interactive `1200×800` SVG floorplan scales cleanly on touch/desktop with zoom/pan controls; Inspector & Chaos Studio sits side-by-side on large desktop (`xl:`) and stacks cleanly below on mobile/tablet.
   - Responsive tables and filter controls on `/guests`, `/simulator`, and `/strategies`.
-- **Persistent Shell**:
-  - Top bar: App title & event name, 4 route links, Data Mode badge (`Mock Sandbox` / `Live AWS API`), Step Functions polling & `timingsMs` / `executionArn` pill, **Reset / Seed Demo** button, and toggleable **4-Step Judge Demo Guide** popover.
-  - KPI strip: Hard Violations, Elders in Warm Zone %, Wheelchair Compliance %, Feuds Separated %, and `Guests · Seat Cost / 450`.
+- **Persistent Shell ([`AppShell.tsx`](../src/components/AppShell.tsx))**:
+  - Slim unified emerald top header (`48px`) with 4 primary routes (**Seating Plan**, **Late Surprises**, **Priorities**, **Guest List**), Data Mode badge (`Mock` / `AWS` + duration), **Guide** popover (4-step judge walkthrough), and **Reset** button, keeping the desktop floorplan wide and unobstructed (with fixed bottom nav on mobile/tablet).
+- **Primary Dashboard (`/`) Visuals**:
+  - Inline strategy priority pills (`Balanced Harmony`, `Warmth First`, `Family Cohesion`), spotlight search (`/`), CSV export, Print Table Cards, and Surprise Test trigger above a single-line 5-rule constraint status bar (`All Rules Safe`, `Elders Warm`, `Wheelchairs`, `Feuds`, `open chairs`).
 
 ### 4 Dedicated Routes
 

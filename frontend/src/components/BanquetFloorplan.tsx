@@ -50,16 +50,16 @@ const LENS_OPTIONS: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: "THERMAL", label: "Hall Overview", icon: Flame },
-  { id: "GROUPS", label: "Family Sides", icon: Layers },
-  { id: "ACCESSIBILITY", label: "Access & VIP", icon: Accessibility },
-  { id: "FEUDS_MOVES", label: "Feuds & Moves", icon: GitCompareArrows },
+  { id: "THERMAL", label: "Comfort", icon: Flame },
+  { id: "GROUPS", label: "Families", icon: Layers },
+  { id: "ACCESSIBILITY", label: "Wheelchairs", icon: Accessibility },
+  { id: "FEUDS_MOVES", label: "Moves & Feuds", icon: GitCompareArrows },
 ];
 
 const SIDE_LEGEND = [
-  { label: "VIP & Immediate", color: "#c27d18" },
-  { label: "Groom's Side", color: "#294c7a" },
-  { label: "Bride's Side", color: "#8e2638" },
+  { label: "VIP", color: "#c27d18" },
+  { label: "Groom Side", color: "#294c7a" },
+  { label: "Bride Side", color: "#8e2638" },
   { label: "Friends", color: "#1b5e50" },
   { label: "Colleagues", color: "#5e6862" },
 ];
@@ -298,9 +298,9 @@ export function BanquetFloorplan({
         </div>
       </div>
 
-      {/* Top-View Architectural Banquet SVG Canvas */}
+      {/* Top-View Architectural Banquet SVG Canvas (Viewport-fitted so entire hall stays in view on laptops) */}
       <div
-        className={`relative w-full bg-[#fffdf9] select-none ${
+        className={`relative w-full bg-[#fffdf9] select-none flex items-center justify-center ${
           zoom > 1 ? (isDragging ? "cursor-grabbing touch-none" : "cursor-grab touch-none") : ""
         }`}
         onPointerDown={(e) => {
@@ -357,7 +357,8 @@ export function BanquetFloorplan({
         <svg
           ref={svgRef}
           viewBox={`${vbX} ${vbY} ${vbWidth} ${vbHeight}`}
-          className="w-full h-auto aspect-[3/2] block"
+          preserveAspectRatio="xMidYMid meet"
+          className="block w-full h-auto aspect-[3/2] lg:h-[clamp(370px,calc(100dvh-210px),680px)] lg:aspect-auto"
         >
           <FloorplanVenueLayer event={event} lens={lens} />
 
@@ -461,16 +462,16 @@ export function BanquetFloorplan({
         )}
       </div>
 
-      {/* Clear Contextual Legend Footer */}
-      <div className="border-t border-[var(--border-subtle)] px-3 sm:px-4 py-2 bg-[#f8f5ee] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--ink-primary)]">
+      {/* Concise Calm Legend Footer */}
+      <div className="border-t border-[var(--border-subtle)] px-3 sm:px-4 py-2 bg-[#f8f5ee] flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-[var(--ink-secondary)]">
         {lens === "GROUPS" ? (
           SIDE_LEGEND.map((item) => (
             <span
               key={item.label}
-              className="inline-flex items-center gap-1.5 font-medium"
+              className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]"
             >
               <span
-                className="h-3 w-3 rounded-sm shrink-0"
+                className="h-2.5 w-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: item.color }}
               />
               {item.label}
@@ -478,64 +479,60 @@ export function BanquetFloorplan({
           ))
         ) : lens === "FEUDS_MOVES" ? (
           <>
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <span className="h-3 w-3 rounded-full border-2 border-[#047857] bg-[#e6f8ef]" />
-              Moved / +NEW Table
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+              <span className="h-2.5 w-2.5 rounded-full border-2 border-[#047857] bg-[#e6f8ef]" />
+              Moved / +NEW
             </span>
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <span className="h-3 w-3 rounded-full border-2 border-dashed border-[#c27d18]" />
-              Vacated Source
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+              <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-[#c27d18]" />
+              Vacated
             </span>
-            <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
               <span className="h-0.5 w-4 border-t-2 border-[#047857]" />
-              Repair Arrow
+              Repair Move
             </span>
-            <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className="inline-flex items-center gap-1.5">
               <span className="h-0.5 w-4 border-t-2 border-dashed border-[#b91c1c]" />
-              All Separated Feud Pairs
+              Feud Kept Apart
             </span>
           </>
         ) : lens === "ACCESSIBILITY" ? (
           <>
-            <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
               <Accessibility className="h-3.5 w-3.5 text-[#047857]" />
-              Wide-Aisle Table ({accessibleTableCount})
+              Wide-Aisle Accessible ({accessibleTableCount})
             </span>
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <span className="h-2.5 w-4 rounded-sm bg-[#10b981] border border-[#0d2824]" />
-              +1 Wheelchair Buffer Bay
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
               <Lock className="h-3.5 w-3.5 text-[#c27d18]" />
               Pinned VIP Table
             </span>
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <span className="h-3 w-3 rounded-full bg-[#e3b65b] border border-[#0d2824]" />
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#e3b65b] border border-[#0d2824]" />
               Unpinned VIP
             </span>
           </>
         ) : (
           <>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-full bg-[#e3a83b]" />
-              Heater Comfort Ring
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#e3a83b]" />
+              Heated Zone
             </span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
               <Snowflake className="h-3.5 w-3.5 text-[#195978]" />
-              Doorway Draught
+              Cold Entrance
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+              <span className="h-2.5 w-2.5 rounded-full border-2 border-[#047857]" />
+              Open Seats
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-4 rounded-sm bg-[#164e44]" />
-              Seated Chair
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-4 rounded-sm bg-[#10b981] border border-[#0d2824]" />
-              Wheelchair Buffer (+1)
+              Outer ring = filled seats
             </span>
             {eldersInDraughtTables > 0 && (
               <span className="inline-flex items-center gap-1 text-[#b91c1c] font-semibold">
                 <AlertCircle className="h-3.5 w-3.5" />
-                Elder in Draught Alert ({eldersInDraughtTables})
+                {eldersInDraughtTables} Cold Elder Table
+                {eldersInDraughtTables > 1 ? "s" : ""}
               </span>
             )}
           </>

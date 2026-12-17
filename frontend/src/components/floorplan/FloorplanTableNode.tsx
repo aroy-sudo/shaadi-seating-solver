@@ -3,7 +3,7 @@
 import React, { useRef } from "react";
 import type { Table } from "@/lib/contracts";
 import type { TableOccupancySummary } from "@/lib/seatingUtils";
-import { getMacroSideColor, ZONE_STYLES } from "@/lib/theme";
+import { ZONE_STYLES } from "@/lib/theme";
 import {
   getTableVisualStyle,
   type FloorplanLens,
@@ -26,6 +26,9 @@ interface FloorplanTableNodeProps {
   onFocusChange: (tableId: string | null) => void;
 }
 
+const ARC_RADIUS = 38;
+const ARC_CIRCUMFERENCE = 2 * Math.PI * ARC_RADIUS;
+
 export function FloorplanTableNode({
   table,
   summary,
@@ -44,24 +47,12 @@ export function FloorplanTableNode({
   const pointerDownRef = useRef(false);
   const { isMovedTo, isMovedFrom, hasNewParty } = repair;
   const seatsUsed = summary?.seatsUsed ?? 0;
-  const isEmpty = seatsUsed === 0;
-  const isOver = seatsUsed > table.capacity;
-  const hasOpenSeats = !isOver && seatsUsed < table.capacity;
+  const capacity = Math.max(1, table.capacity);
+  const openSeats = Math.max(0, capacity - seatsUsed);
+  const isOver = seatsUsed > capacity;
+  const fillFraction = Math.min(1, seatsUsed / capacity);
+  const arcDashOffset = ARC_CIRCUMFERENCE * (1 - fillFraction);
 
-  const seatSlots: { sideColor: string; isBuffer: boolean }[] = [];
-  if (summary) {
-    for (const party of summary.parties) {
-      const sideColor = getMacroSideColor(party.group);
-      for (let i = 0; i < party.size; i++) {
-        seatSlots.push({ sideColor, isBuffer: false });
-      }
-      for (let b = 0; b < party.wheelchairs; b++) {
-        seatSlots.push({ sideColor: "#047857", isBuffer: true });
-      }
-    }
-  }
-
-  const slotCount = Math.max(table.capacity, seatSlots.length);
   const { ringStroke, circleFill } = getTableVisualStyle(
     table,
     summary,
@@ -69,43 +60,26 @@ export function FloorplanTableNode({
     repair
   );
 
+  const showWheelchairSeal =
+    lens === "ACCESSIBILITY"
+      ? table.wheelchairAccessible
+      : (summary?.wheelchairsCount ?? 0) > 0;
+
   const ariaDetails = [
     table.label,
-    `${seatsUsed} of ${table.capacity} Seat Cost`,
+    `${seatsUsed} of ${capacity} chairs filled`,
     ZONE_STYLES[table.zone]?.label ?? table.zone,
     table.wheelchairAccessible ? "wheelchair accessible" : null,
     summary?.hasPinned ? "pinned VIP" : null,
-    summary?.hasElderInDraught ? "elder in doorway draught" : null,
+    summary?.hasElderInDraught ? "elder near cold entrance" : null,
   ]
     .filter(Boolean)
     .join(", ");
 
-  const resolveChairFill = (
-    slot: { sideColor: string; isBuffer: boolean } | undefined,
-    isOverflow: boolean
-  ) => {
-    if (isOverflow) return "#dc2626";
-    if (!slot) return "#f3efe6";
-    // Keep Wheelchair Buffer bays unmistakably distinct from regular guest chairs across ALL lenses
-    if (slot.isBuffer) return "#10b981";
-    if (lens === "GROUPS") return slot.sideColor;
-    if (lens === "FEUDS_MOVES") {
-      if (isMovedTo || hasNewParty) return "#047857";
-      if (isMovedFrom) return "#c27d18";
-      return summary?.hasFeudMember ? "#8e2638" : "#5a6b65";
-    }
-    if (lens === "ACCESSIBILITY") {
-      if (table.wheelchairAccessible) return "#27574c";
-      if (summary?.hasPinned || summary?.hasVip) return "#8a5105";
-      return "#8d9590";
-    }
-    return "#164e44";
-  };
-
   return (
     <g
       transform={`translate(${table.x}, ${table.y})`}
-      opacity={isDimmed ? 0.22 : 1}
+      opacity={isDimmed ? 0.2 : 1}
       onPointerDown={() => {
         pointerDownRef.current = true;
       }}
@@ -129,7 +103,7 @@ export function FloorplanTableNode({
         pointerDownRef.current = false;
         onFocusChange(null);
       }}
-      className="cursor-pointer outline-none transition-opacity duration-150"
+      className="cursor-pointer outline-none svg-smooth-fill"
       role="button"
       tabIndex={0}
       aria-pressed={isSelected}
@@ -141,12 +115,12 @@ export function FloorplanTableNode({
         }
       }}
     >
-      {/* Pulse Ring on Newly Repaired Tables */}
+      {/* Pulse Beacon on Newly Seated / Moved Destination */}
       {(hasNewParty || (lens === "FEUDS_MOVES" && isMovedTo)) && (
         <circle
           cx="0"
           cy="0"
-          r="48"
+          r="46"
           fill="none"
           stroke="#047857"
           strokeWidth="2.4"
@@ -159,10 +133,10 @@ export function FloorplanTableNode({
         <circle
           cx="0"
           cy="0"
-          r="46"
+          r="45"
           fill="none"
           stroke="#c27d18"
-          strokeWidth="2.4"
+          strokeWidth="2.2"
           className="svg-shift-halo"
         />
       )}
@@ -172,7 +146,7 @@ export function FloorplanTableNode({
         <circle
           cx="0"
           cy="0"
-          r="49"
+          r="47"
           fill="none"
           stroke="#c27d18"
           strokeWidth="3"
@@ -184,14 +158,14 @@ export function FloorplanTableNode({
         <circle
           cx="0"
           cy="0"
-          r="50"
+          r="48"
           fill="none"
           stroke="#c27d18"
           strokeWidth="3"
         />
       )}
 
-      {/* Selected / Hover / Move Halo */}
+      {/* Selected / Hover / Move Perimeter Halo */}
       {(isSelected ||
         isHovered ||
         hasNewParty ||
@@ -199,7 +173,7 @@ export function FloorplanTableNode({
         <circle
           cx="0"
           cy="0"
-          r="47"
+          r="44.5"
           fill="none"
           stroke={
             isSelected
@@ -208,63 +182,48 @@ export function FloorplanTableNode({
               ? "#047857"
               : "#c27d18"
           }
-          strokeWidth={isSelected ? "3.2" : "2.1"}
+          strokeWidth={isSelected ? "3" : "2"}
           strokeDasharray={isSelected ? undefined : "5 3"}
         />
       )}
 
-      {/* Sculpted Radial Banquet Chairs Hugging Perimeter */}
-      {Array.from({ length: slotCount }).map((_, idx) => {
-        const angleDeg = (idx / slotCount) * 360;
-        const slot = seatSlots[idx];
-        const isOverflow = idx >= table.capacity;
-        const fill = resolveChairFill(slot, isOverflow);
-        const w = slot?.isBuffer ? 14.8 : 11.4;
-        const h = slot?.isBuffer ? 7.4 : 6.2;
-        return (
-          <g key={idx} transform={`rotate(${angleDeg})`}>
-            <rect
-              x={-w / 2}
-              y={-42.6}
-              width={w}
-              height={h}
-              rx={slot?.isBuffer ? 3.5 : 2.5}
-              fill={fill}
-              stroke={
-                !slot && !isOverflow
-                  ? "#c2b6a2"
-                  : slot?.isBuffer
-                  ? "#0d2824"
-                  : "none"
-              }
-              strokeWidth={!slot && !isOverflow ? 1.1 : slot?.isBuffer ? 1 : 0}
-              className="svg-smooth-fill"
-            />
-          </g>
-        );
-      })}
-
-      {/* Main Round Banquet Tablecloth */}
+      {/* Smooth Occupancy Gauge Track + Fill Arc */}
       <circle
         cx="0"
         cy="0"
-        r="32.5"
+        r={ARC_RADIUS}
+        fill="none"
+        stroke="#e8e2d7"
+        strokeWidth="4.2"
+      />
+      {seatsUsed > 0 && (
+        <circle
+          cx="0"
+          cy="0"
+          r={ARC_RADIUS}
+          fill="none"
+          stroke={isSelected ? "#0d2824" : ringStroke}
+          strokeWidth="4.5"
+          strokeLinecap="round"
+          strokeDasharray={ARC_CIRCUMFERENCE}
+          strokeDashoffset={arcDashOffset}
+          transform="rotate(-90)"
+          className="svg-smooth-fill"
+        />
+      )}
+
+      {/* Clean Calm Tabletop Disc */}
+      <circle
+        cx="0"
+        cy="0"
+        r="32"
         fill={circleFill}
-        stroke={isSelected ? "#0d2824" : ringStroke}
-        strokeWidth={isSelected ? "3.2" : "2.3"}
+        stroke={isSelected ? "#0d2824" : "#ded7ca"}
+        strokeWidth={isSelected ? "2" : "1"}
         className="svg-smooth-fill"
       />
-      <circle
-        cx="0"
-        cy="0"
-        r="28.5"
-        fill="none"
-        stroke={ringStroke}
-        strokeOpacity="0.22"
-        strokeWidth="1"
-      />
 
-      {/* High-Readability Centered Table ID & Occupancy */}
+      {/* Centered Table ID & Calm Exception/Capacity Text */}
       <text
         x="0"
         y="-2"
@@ -280,102 +239,108 @@ export function FloorplanTableNode({
         x="0"
         y="14"
         textAnchor="middle"
-        fontSize="12.5"
-        fontWeight="700"
+        fontSize={openSeats > 0 || isOver ? "11.5" : "11"}
+        fontWeight={openSeats > 0 || isOver ? "700" : "600"}
         className="font-mono tabular-nums"
         fill={
-          isEmpty
+          seatsUsed === 0
             ? "#5f584d"
             : isOver
             ? "#b91c1c"
-            : hasOpenSeats
+            : openSeats > 0
             ? "#047857"
-            : "#3f4944"
+            : "#6a645a"
         }
       >
-        {seatsUsed}/{table.capacity}
+        {seatsUsed === 0
+          ? "empty"
+          : isOver
+          ? `${seatsUsed}/${capacity}!`
+          : openSeats > 0
+          ? `${openSeats} open`
+          : "full"}
       </text>
 
-      {/* Wheelchair Seal (Accessible Tables) */}
-      {table.wheelchairAccessible && (
-        <g transform="translate(24, -24)">
+      {/* Wheelchair Seal (shown on active WC tables, or all 17 in Access & VIP view) */}
+      {showWheelchairSeal && (
+        <g transform="translate(26, -26)">
           <circle
             cx="0"
             cy="0"
-            r="8.6"
+            r="8"
             fill="#047857"
             stroke="#fffdf9"
-            strokeWidth="1.5"
+            strokeWidth="1.4"
           />
-          <circle cx="0" cy="-3.3" r="1.4" fill="#ffffff" />
+          <circle cx="0" cy="-3" r="1.3" fill="#ffffff" />
           <path
-            d="M-0.6 -1.2 V1.8 H2.5 L3.6 4.4 M-1.7 0.6 A3.1 3.1 0 1 0 1.6 4.2"
+            d="M-0.5 -1 V1.6 H2.2 L3.2 4 M-1.5 0.5 A2.8 2.8 0 1 0 1.5 3.8"
             fill="none"
             stroke="#ffffff"
-            strokeWidth="1.45"
+            strokeWidth="1.35"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </g>
       )}
 
-      {/* Pinned VIP Lock Seal */}
+      {/* Pinned VIP Seal */}
       {summary?.hasPinned && (
-        <g transform="translate(-24, -24)">
-          <circle
-            cx="0"
-            cy="0"
-            r="8.6"
-            fill="#c27d18"
-            stroke="#fffdf9"
-            strokeWidth="1.5"
-          />
-          <rect x="-3.4" y="-1" width="6.8" height="5.3" rx="1.2" fill="#ffffff" />
-          <path
-            d="M-2 -1 V-2.7 A2 2 0 0 1 2 -2.7 V-1"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="1.5"
-          />
-        </g>
-      )}
-
-      {/* Unpinned VIP Star Seal (Visible on Access & VIP lens so all 14 VIP tables stand out) */}
-      {lens === "ACCESSIBILITY" && summary?.hasVip && !summary.hasPinned && (
-        <g transform="translate(-24, -24)">
+        <g transform="translate(-26, -26)">
           <circle
             cx="0"
             cy="0"
             r="8"
+            fill="#c27d18"
+            stroke="#fffdf9"
+            strokeWidth="1.4"
+          />
+          <rect x="-3" y="-1" width="6" height="4.8" rx="1" fill="#ffffff" />
+          <path
+            d="M-1.8 -1 V-2.5 A1.8 1.8 0 0 1 1.8 -2.5 V-1"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="1.35"
+          />
+        </g>
+      )}
+
+      {/* Unpinned VIP Star (shown in Access & VIP view) */}
+      {lens === "ACCESSIBILITY" && summary?.hasVip && !summary.hasPinned && (
+        <g transform="translate(-26, -26)">
+          <circle
+            cx="0"
+            cy="0"
+            r="7.5"
             fill="#e3b65b"
             stroke="#0d2824"
-            strokeWidth="1.2"
+            strokeWidth="1.1"
           />
           <path
-            d="M0 -4.2 L1.2 -1.4 L4.2 -1.1 L1.9 0.9 L2.6 3.9 L0 2.3 L-2.6 3.9 L-1.9 0.9 L-4.2 -1.1 L-1.2 -1.4 Z"
+            d="M0 -3.8 L1.1 -1.3 L3.8 -1 L1.7 0.8 L2.4 3.5 L0 2.1 L-2.4 3.5 L-1.7 0.8 L-3.8 -1 L-1.1 -1.3 Z"
             fill="#0d2824"
           />
         </g>
       )}
 
-      {/* Draught-Exposed Elder Warning Seal + Micro Label */}
+      {/* Draught-Exposed Elder Warning Pill */}
       {summary?.hasElderInDraught && (
-        <g transform="translate(0, 45)">
+        <g transform="translate(0, 51)">
           <rect
-            x="-26"
-            y="-8"
-            width="52"
-            height="16"
-            rx="8"
+            x="-24"
+            y="-7.5"
+            width="48"
+            height="15"
+            rx="7.5"
             fill="#b91c1c"
             stroke="#fffdf9"
             strokeWidth="1.3"
           />
           <text
             x="0"
-            y="3"
+            y="2.8"
             textAnchor="middle"
-            fontSize="8.5"
+            fontSize="8"
             fontWeight="800"
             fill="#ffffff"
           >

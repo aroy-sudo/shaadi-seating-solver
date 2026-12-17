@@ -81,11 +81,11 @@ export function TelemetryPopover({
       ref={popoverRef}
       role="dialog"
       aria-label="AWS Step Functions Execution"
-      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[248px] lg:top-auto lg:bottom-4 lg:w-[384px] z-50 rounded-xl bg-white p-4 text-xs text-[var(--ink-primary)] ring-1 ring-[#0d2824]/12 shadow-[0_18px_40px_-8px_rgba(13,40,36,0.22)] overscroll-contain"
+      className="popover-enter fixed inset-x-3 top-16 sm:inset-x-auto sm:right-4 sm:w-[376px] z-50 rounded-xl bg-white p-4 text-xs text-[var(--ink-primary)] ring-1 ring-[#0d2824]/12 shadow-[0_18px_40px_-8px_rgba(13,40,36,0.22)] overscroll-contain"
     >
       <div className="flex items-center justify-between mb-3">
         <span className="font-semibold text-[var(--ink-primary)]">
-          AWS Step Functions Execution
+          Solver Execution Telemetry
         </span>
         <button
           ref={closeBtnRef}
@@ -112,7 +112,7 @@ export function TelemetryPopover({
             }`}
           />
           {mockMode
-            ? "Mock Sandbox (Client Simulation)"
+            ? "Mock Sandbox (Local Simulation)"
             : "Live AWS API Gateway + Step Functions"}
         </span>
       </div>
@@ -122,12 +122,12 @@ export function TelemetryPopover({
           <div className="rounded-lg bg-[#faf7f2] p-3 font-mono text-[11px] space-y-1.5 border border-[var(--border-subtle)]">
             <div className="flex justify-between gap-2">
               <span className="text-[var(--ink-secondary)]">Job ID</span>
-              <span className="text-[var(--ink-primary)] truncate max-w-[210px]">
+              <span className="text-[var(--ink-primary)] truncate max-w-[200px]">
                 {job.jobId}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[var(--ink-secondary)]">Mode / Plan</span>
+              <span className="text-[var(--ink-secondary)]">Mode / Strategy</span>
               <span className="text-[var(--ink-primary)] truncate">
                 {job.mode} ·{" "}
                 {STRATEGY_META[job.selectedStrategy]?.title ??
@@ -182,8 +182,7 @@ export function TelemetryPopover({
         </div>
       ) : (
         <p className="text-[var(--ink-secondary)] leading-relaxed">
-          Event is seeded with 0 active jobs. Run an Initial Solve to inspect Step
-          Functions timings.
+          Ready to solve. Click Run Initial Solve to inspect AWS Step Functions timings.
         </p>
       )}
     </div>
@@ -216,37 +215,33 @@ export function DemoGuidePopover({
   const warmFirstWarm = job?.candidates.WARMTH_FIRST?.metrics.eldersInWarmZonePct;
   const famCohesion = job?.candidates.FAMILY_FIRST?.metrics.familyCohesionPct;
 
-  const strategyComparisonDetail =
-    balWarm !== undefined && warmFirstWarm !== undefined && famCohesion !== undefined
-      ? `Toggle Balanced Harmony (${balWarm}% warm) vs. Warmth First (${warmFirstWarm}% warm) vs. Family Cohesion (${famCohesion}% cohesion) right in the emerald rail and watch the hall adapt immediately.`
-      : "Toggle Balanced Harmony, Warmth First, and Family Cohesion right in the emerald rail after solving and watch the hall trade off warmth vs. family cohesion.";
-
   const demoSteps = [
     {
       step: "1",
-      title: "Prove Heater Scarcity & Constraints on /",
+      title: "Show Heated Seat Scarcity",
       href: "/?table=T05",
-      detail: `Show ${elderSeatCost} elder-party seats competing for ${warmCap} heated seats, inspect T05 (Pinned Wheelchairs) & ${draughtTable} (Draught Alert), and toggle Feuds & Moves to verify all ${feudCount} separated pairs.`,
+      detail: `${elderSeatCost} elder seats compete for ${warmCap} heated seats. Inspect VIP Table T05 or cold entrance ${draughtTable}.`,
     },
     {
       step: "2",
-      title: "Switch Strategy Profiles Live in Rail",
+      title: "Compare Priorities Live",
       href: "/",
-      detail: strategyComparisonDetail,
+      detail:
+        balWarm !== undefined && warmFirstWarm !== undefined && famCohesion !== undefined
+          ? `Switch Balanced (${balWarm}% warm) vs Warmth First (${warmFirstWarm}% warm) vs Families (${famCohesion}% together) above the hall.`
+          : "Switch Balanced vs Warmth First vs Families right above the hall and watch comfort zones adapt.",
     },
     {
       step: "3",
-      title: "Run In-Place Chaos Test & Swap Proof",
-      href: "/",
-      detail:
-        "Open the Chaos Test tab beside the hall: fire Preset #1 (+4 Late Guests -> +NEW badge) then Preset #2 (Sudden Wheelchair -> clean 2-table curved swap arrows with minimal churn).",
+      title: "Trigger a Late-RSVP Surprise",
+      href: "/simulator",
+      detail: `Open Surprises: seat +4 guests or upgrade a wheelchair while keeping all ${feudCount} feuds apart with minimal table moves.`,
     },
     {
       step: "4",
-      title: "Custom Weights, Roster & Printable Cards",
+      title: "Explore Weights, Guests & Print",
       href: "/guests",
-      detail:
-        "Jump to Strategy Lab (/strategies) for Step Functions Lambda timings or Party Roster (/guests) to filter constraints and export CSV or print coordinator table cards.",
+      detail: "Tune custom priorities in Weights (/strategies) or filter & print coordinator table cards in Guests (/guests).",
     },
   ];
 
@@ -255,11 +250,11 @@ export function DemoGuidePopover({
       ref={popoverRef}
       role="dialog"
       aria-label="Judge Demo Walkthrough"
-      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[248px] lg:top-auto lg:bottom-4 lg:w-[390px] z-50 rounded-xl bg-white p-4 text-xs text-[var(--ink-primary)] ring-1 ring-[#0d2824]/12 shadow-[0_18px_40px_-8px_rgba(13,40,36,0.22)] overscroll-contain max-h-[80vh] overflow-y-auto"
+      className="popover-enter fixed inset-x-3 top-16 sm:inset-x-auto sm:right-4 sm:w-[376px] z-50 rounded-xl bg-white p-4 text-xs text-[var(--ink-primary)] ring-1 ring-[#0d2824]/12 shadow-[0_18px_40px_-8px_rgba(13,40,36,0.22)] overscroll-contain max-h-[80vh] overflow-y-auto"
     >
       <div className="flex items-center justify-between mb-3">
         <span className="font-semibold text-[var(--ink-primary)]">
-          3-Minute Hackathon Demo Script
+          Quick 4-Step Judge Guide
         </span>
         <button
           ref={closeBtnRef}

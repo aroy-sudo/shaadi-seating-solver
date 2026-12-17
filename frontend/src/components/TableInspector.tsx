@@ -127,7 +127,7 @@ export function TableInspector({
         "Front Row"
       );
     }
-    return items.slice(0, 6);
+    return items.slice(0, 4);
   }, [event, activePlan, partiesById, summaries]);
 
   if (!event) return null;
@@ -141,31 +141,24 @@ export function TableInspector({
   );
 
   if (!summary) {
-    const totalGuests = event.parties.reduce((s, p) => s + p.size, 0);
-    const totalWheelchairs = event.parties.reduce((s, p) => s + p.wheelchairs, 0);
     return (
-      <div className="p-4 sm:p-5 space-y-5">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-[15px] font-bold text-[#0d2824]">
-            {activeJob ? (
-              <ShieldCheck className="h-5 w-5 text-[#047857]" />
-            ) : (
-              <Clock className="h-5 w-5 text-[#c27d18]" />
-            )}
-            <span>
-              {activeJob ? "Wedding Hall Audit Ready" : "Pending Initial Solve"}
-            </span>
-          </div>
-          <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
+      <div className="p-4 space-y-4">
+        <div className="flex items-center gap-2 text-sm font-bold text-[#0d2824]">
+          {activeJob ? (
+            <ShieldCheck className="h-4 w-4 text-[#047857]" />
+          ) : (
+            <Clock className="h-4 w-4 text-[#c27d18]" />
+          )}
+          <span>
             {activeJob
-              ? `${totalGuests} guests across ${event.parties.length} family parties. ${totalWheelchairs} Wheelchair Buffers reserved and feuding uncles isolated cleanly. Click any table on the hall or start below.`
-              : `${totalGuests} guests across ${event.parties.length} family parties ready to seat. Run Initial Solve above to verify all constraints or inspect hall zones below.`}
-          </p>
+              ? "Click a table to view seats"
+              : "Run Initial Solve first"}
+          </span>
         </div>
 
-        <div className="space-y-2">
-          <div className="text-[13px] font-bold text-[var(--ink-primary)]">
-            Key Tables to Inspect
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-secondary)]">
+            Key Highlights
           </div>
           <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] overflow-hidden">
             {quickJumps.map((item) => {
@@ -179,13 +172,13 @@ export function TableInspector({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTable(item.id)}
-                  className="tactile-btn w-full flex items-center justify-between gap-2 bg-[#fffdf9] px-3.5 py-3 text-left text-[13px] hover:bg-[#f5efe4]"
+                  className="tactile-btn w-full flex items-center justify-between gap-2 bg-[#fffdf9] px-3 py-2.5 text-left text-xs hover:bg-[#f5efe4]"
                 >
                   <span className="font-semibold text-[var(--ink-primary)] truncate">
                     {item.label}
                   </span>
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badgeTone}`}
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badgeTone}`}
                   >
                     {item.tag}
                   </span>
@@ -199,16 +192,11 @@ export function TableInspector({
           <button
             type="button"
             onClick={onSwitchToChaos}
-            className="tactile-btn w-full flex items-center justify-between rounded-xl border border-[#efd29a] bg-[#fef5e2] px-4 py-3.5 text-left hover:bg-[#fbe8be]"
+            className="tactile-btn w-full flex items-center justify-between rounded-xl border border-[#efd29a] bg-[#fef5e2] px-3.5 py-2.5 text-left hover:bg-[#fbe8be]"
           >
-            <div>
-              <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#704004]">
-                <Zap className="h-4 w-4 text-[#c27d18]" />
-                <span>Try Late-RSVP Chaos Right Here</span>
-              </div>
-              <p className="text-xs text-[#8a5105] mt-0.5">
-                Inject late guests or a sudden feud without resetting the hall
-              </p>
+            <div className="flex items-center gap-2 text-xs font-bold text-[#704004]">
+              <Zap className="h-4 w-4 text-[#c27d18] shrink-0" />
+              <span>Test Late-RSVP Surprise</span>
             </div>
             <ArrowRight className="h-4 w-4 text-[#8a5105] shrink-0" />
           </button>
@@ -382,15 +370,17 @@ export function TableInspector({
                   </div>
                 </div>
 
-                {/* Why Seated Here Reasons */}
-                <ul className="space-y-1 text-xs text-[var(--ink-secondary)]">
-                  {reasons.map((r, i) => (
-                    <li key={i} className="flex items-start gap-1.5">
-                      <Check className="h-4 w-4 text-[#047857] shrink-0 mt-0.5" />
-                      <span>{r}</span>
-                    </li>
-                  ))}
-                </ul>
+                {/* Concise Primary Placement Reasons (max 2 scan lines) */}
+                {reasons.length > 0 && (
+                  <ul className="space-y-0.5 text-[11.5px] text-[var(--ink-secondary)]">
+                    {reasons.slice(0, 2).map((r, i) => (
+                      <li key={i} className="flex items-start gap-1.5">
+                        <Check className="h-3.5 w-3.5 text-[#047857] shrink-0 mt-0.5" />
+                        <span>{r}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
                 {/* Pre-validated Pin / Unpin Switch + Table Move */}
                 {activeJob?.status === "SUCCEEDED" && (
