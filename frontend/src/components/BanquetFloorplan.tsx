@@ -48,12 +48,33 @@ interface BanquetFloorplanProps {
 const LENS_OPTIONS: {
   id: FloorplanLens;
   label: string;
+  description: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: "THERMAL", label: "Comfort", icon: Flame },
-  { id: "GROUPS", label: "Families", icon: Layers },
-  { id: "ACCESSIBILITY", label: "Wheelchairs", icon: Accessibility },
-  { id: "FEUDS_MOVES", label: "Moves & Feuds", icon: GitCompareArrows },
+  {
+    id: "THERMAL",
+    label: "Heat & Cold",
+    description: "Warm tables sit near heaters (top); cold tables sit by doors (bottom).",
+    icon: Flame,
+  },
+  {
+    id: "GROUPS",
+    label: "Family Sides",
+    description: "Colors show which wedding side sits at each table.",
+    icon: Layers,
+  },
+  {
+    id: "ACCESSIBILITY",
+    label: "Wheelchairs & VIP",
+    description: "Green circles have wide aisles for wheelchairs; lock badges are fixed VIPs.",
+    icon: Accessibility,
+  },
+  {
+    id: "FEUDS_MOVES",
+    label: "Moves & Rivalries",
+    description: "Red dashed arcs show feuds kept apart; green arrows show recent moves.",
+    icon: GitCompareArrows,
+  },
 ];
 
 const SIDE_LEGEND = [
@@ -199,9 +220,8 @@ export function BanquetFloorplan({
 
   const tooltipTableId = hoveredTableId ?? focusedTableId;
   const tooltipSummary = tooltipTableId ? summaries.get(tooltipTableId) : null;
-  const tooltipInBottomLeft = Boolean(
-    tooltipSummary && tooltipSummary.table.y > 470 && tooltipSummary.table.x < 560
-  );
+  const activeLensInfo =
+    LENS_OPTIONS.find((opt) => opt.id === lens) ?? LENS_OPTIONS[0];
 
   const hasSpotlight = Boolean(spotlightTableIds && spotlightTableIds.size > 0);
   const eldersInDraughtTables = useMemo(
@@ -220,6 +240,9 @@ export function BanquetFloorplan({
       <div className="border-b border-[var(--border-subtle)] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 bg-[#f8f5ee]">
         {showLensToolbar && onLensChange ? (
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5 w-full sm:w-auto">
+            <span className="hidden md:inline text-xs font-semibold text-[var(--ink-secondary)] mr-0.5">
+              Show:
+            </span>
             {LENS_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = lens === opt.id;
@@ -227,9 +250,10 @@ export function BanquetFloorplan({
                 <button
                   key={opt.id}
                   type="button"
+                  title={opt.description}
                   aria-pressed={active}
                   onClick={() => onLensChange(opt.id)}
-                  className={`tactile-btn inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-[12.5px] sm:text-[13px] font-semibold ${
+                  className={`tactile-btn inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-2.5 sm:px-3 py-1 text-[12.5px] font-semibold ${
                     active
                       ? "bg-[#0d2824] text-[#f6f3ec]"
                       : "bg-white text-[var(--ink-secondary)] border border-[var(--border-subtle)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
@@ -409,130 +433,118 @@ export function BanquetFloorplan({
         {isSolving && (
           <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-2 rounded-full bg-[#0d2824]/95 px-4 py-1.5 text-xs font-semibold text-[#f6f3ec] shadow-[0_12px_28px_-6px_rgba(13,40,36,0.4)] ring-1 ring-[#e3b65b]/40">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-[#e3b65b]" />
-            <span>{solvingMessage ?? "Optimizing banquet seating..."}</span>
-          </div>
-        )}
-
-        {/* Sleek Emerald Floating Hover Tooltip */}
-        {tooltipSummary && (
-          <div
-            className={`pointer-events-none hidden sm:block absolute z-20 max-w-xs rounded-xl border border-[#1f4d45] bg-[#0d2824]/95 backdrop-blur px-3.5 py-2.5 shadow-[0_12px_28px_-6px_rgba(13,40,36,0.35)] text-xs text-[#f6f3ec] ${
-              tooltipInBottomLeft ? "top-3 right-3" : "bottom-3 left-3"
-            }`}
-          >
-            <div className="flex items-center justify-between gap-4 mb-1">
-              <span className="text-[13px] font-bold text-[#f6f3ec]">
-                {tooltipSummary.table.label} ({tooltipSummary.table.tableId})
-              </span>
-              <span className="font-mono tabular-nums text-xs font-bold text-[#e3b65b]">
-                {tooltipSummary.seatsUsed}/{tooltipSummary.table.capacity}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-1.5 mb-2 text-[11px]">
-              <span className="rounded bg-[#173e37] px-2 py-0.5 text-[#d6e4e0]">
-                {ZONE_STYLES[tooltipSummary.table.zone]?.label ??
-                  tooltipSummary.table.zone.replace(/_/g, " ")}{" "}
-                · Warmth {tooltipSummary.table.warmthScore}
-              </span>
-              {tooltipSummary.table.wheelchairAccessible && (
-                <span className="rounded bg-[#064e3b] px-2 py-0.5 text-[#a7f3d0]">
-                  Wheelchair Accessible
-                </span>
-              )}
-              {tooltipSummary.hasElderInDraught && (
-                <span className="rounded bg-[#7f1d1d] px-2 py-0.5 text-[#fecaca] font-semibold">
-                  {tooltipSummary.eldersCount} Elder in Draught
-                </span>
-              )}
-            </div>
-            {tooltipSummary.parties.length > 0 ? (
-              <ul className="space-y-0.5 text-xs text-[#d6e4e0]">
-                {tooltipSummary.parties.map((p) => (
-                  <li key={p.partyId} className="truncate">
-                    • {p.name} ({formatPartyCounts(p)})
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-xs text-[#8ca8a1]">No parties seated</p>
-            )}
+            <span>{solvingMessage ?? "Updating seating plan..."}</span>
           </div>
         )}
       </div>
 
-      {/* Concise Calm Legend Footer */}
-      <div className="border-t border-[var(--border-subtle)] px-3 sm:px-4 py-2 bg-[#f8f5ee] flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-[var(--ink-secondary)]">
-        {lens === "GROUPS" ? (
-          SIDE_LEGEND.map((item) => (
-            <span
-              key={item.label}
-              className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]"
-            >
-              <span
-                className="h-2.5 w-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: item.color }}
-              />
-              {item.label}
+      {/* Non-Blocking Bottom Bar: Live Table Hover Summary OR Plain-English Legend */}
+      <div className="border-t border-[var(--border-subtle)] px-3 sm:px-4 py-2 bg-[#f8f5ee] min-h-[38px] flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11.5px] text-[var(--ink-secondary)]">
+        {tooltipSummary ? (
+          <div className="w-full flex flex-wrap items-center justify-between gap-2 text-[var(--ink-primary)]">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="font-bold text-[#0d2824]">
+                {tooltipSummary.table.label} ({tooltipSummary.table.tableId})
+              </span>
+              <span className="rounded bg-[#ece6da] px-1.5 py-0.5 font-mono text-[11px] font-semibold">
+                {tooltipSummary.seatsUsed}/{tooltipSummary.table.capacity} chairs
+              </span>
+              <span className="text-[var(--ink-secondary)]">
+                {ZONE_STYLES[tooltipSummary.table.zone]?.label ??
+                  tooltipSummary.table.zone.replace(/_/g, " ")}
+              </span>
+              {tooltipSummary.parties.length > 0 ? (
+                <span className="truncate text-[var(--ink-primary)]">
+                  ·{" "}
+                  {tooltipSummary.parties
+                    .map((p) => `${p.name} (${formatPartyCounts(p)})`)
+                    .join(" • ")}
+                </span>
+              ) : (
+                <span className="text-[var(--ink-secondary)]">· Empty table</span>
+              )}
+            </div>
+            <span className="hidden md:inline text-[11px] font-semibold text-[#8a5105] shrink-0">
+              Click table to inspect or edit →
             </span>
-          ))
-        ) : lens === "FEUDS_MOVES" ? (
-          <>
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
-              <span className="h-2.5 w-2.5 rounded-full border-2 border-[#047857] bg-[#e6f8ef]" />
-              Moved / +NEW
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
-              <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-[#c27d18]" />
-              Vacated
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
-              <span className="h-0.5 w-4 border-t-2 border-[#047857]" />
-              Repair Move
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-4 border-t-2 border-dashed border-[#b91c1c]" />
-              Feud Kept Apart
-            </span>
-          </>
-        ) : lens === "ACCESSIBILITY" ? (
-          <>
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
-              <Accessibility className="h-3.5 w-3.5 text-[#047857]" />
-              Wide-Aisle Accessible ({accessibleTableCount})
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
-              <Lock className="h-3.5 w-3.5 text-[#c27d18]" />
-              Pinned VIP Table
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#e3b65b] border border-[#0d2824]" />
-              Unpinned VIP
-            </span>
-          </>
+          </div>
         ) : (
           <>
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#e3a83b]" />
-              Heated Zone
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {lens === "GROUPS" ? (
+                SIDE_LEGEND.map((item) => (
+                  <span
+                    key={item.label}
+                    className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    {item.label}
+                  </span>
+                ))
+              ) : lens === "FEUDS_MOVES" ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                    <span className="h-2.5 w-2.5 rounded-full border-2 border-[#047857] bg-[#e6f8ef]" />
+                    Moved / Added Here
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                    <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-[#c27d18]" />
+                    Moved From
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                    <span className="h-0.5 w-4 border-t-2 border-[#047857]" />
+                    Move Path
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-0.5 w-4 border-t-2 border-dashed border-[#b91c1c]" />
+                    Rivals Kept Apart
+                  </span>
+                </>
+              ) : lens === "ACCESSIBILITY" ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                    <Accessibility className="h-3.5 w-3.5 text-[#047857]" />
+                    Wheelchair Wide-Aisle ({accessibleTableCount})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                    <Lock className="h-3.5 w-3.5 text-[#c27d18]" />
+                    Fixed VIP Table
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#e3b65b] border border-[#0d2824]" />
+                    Unfixed VIP
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#e3a83b]" />
+                    Heated Area
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                    <Snowflake className="h-3.5 w-3.5 text-[#195978]" />
+                    Cold Door Area
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                    <span className="h-2.5 w-2.5 rounded-full border-2 border-[#047857]" />
+                    Has Open Seats
+                  </span>
+                  {eldersInDraughtTables > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[#b91c1c] font-semibold">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      {eldersInDraughtTables} Cold Elder Table
+                      {eldersInDraughtTables > 1 ? "s" : ""}
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+            <span className="hidden xl:inline text-[11px] text-[var(--ink-secondary)]">
+              {activeLensInfo.description}
             </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
-              <Snowflake className="h-3.5 w-3.5 text-[#195978]" />
-              Cold Entrance
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
-              <span className="h-2.5 w-2.5 rounded-full border-2 border-[#047857]" />
-              Open Seats
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              Outer ring = filled seats
-            </span>
-            {eldersInDraughtTables > 0 && (
-              <span className="inline-flex items-center gap-1 text-[#b91c1c] font-semibold">
-                <AlertCircle className="h-3.5 w-3.5" />
-                {eldersInDraughtTables} Cold Elder Table
-                {eldersInDraughtTables > 1 ? "s" : ""}
-              </span>
-            )}
           </>
         )}
       </div>

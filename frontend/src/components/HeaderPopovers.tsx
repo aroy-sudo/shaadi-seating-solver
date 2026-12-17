@@ -252,20 +252,25 @@ export function DemoGuidePopover({
       aria-label="Judge Demo Walkthrough"
       className="popover-enter fixed inset-x-3 top-16 sm:inset-x-auto sm:right-4 sm:w-[376px] z-50 rounded-xl bg-white p-4 text-xs text-[var(--ink-primary)] ring-1 ring-[#0d2824]/12 shadow-[0_18px_40px_-8px_rgba(13,40,36,0.22)] overscroll-contain max-h-[80vh] overflow-y-auto"
     >
-      <div className="flex items-center justify-between mb-3">
-        <span className="font-semibold text-[var(--ink-primary)]">
-          Quick 4-Step Judge Guide
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-sm font-bold text-[#0d2824]">
+          How Shaadi Seating Works
         </span>
         <button
           ref={closeBtnRef}
           type="button"
           onClick={() => onClose(true)}
-          aria-label="Close demo guide"
+          aria-label="Close guide"
           className="tactile-btn rounded-md p-1 text-[var(--ink-secondary)] hover:bg-[#f2ede4] hover:text-[var(--ink-primary)]"
         >
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
+      <p className="text-[11.5px] text-[var(--ink-secondary)] leading-relaxed mb-3">
+        Seats {constraintStats?.totalGuests ?? 400}+ winter wedding guests across{" "}
+        45 tables so elders stay near heaters, wheelchairs have wide-aisle space,
+        and feuding families never share a table.
+      </p>
       <ol className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-lg overflow-hidden">
         {demoSteps.map((item) => (
           <li key={item.step} className="bg-[#fffdf9] p-3">

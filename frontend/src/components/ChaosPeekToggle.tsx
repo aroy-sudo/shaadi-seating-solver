@@ -25,7 +25,7 @@ export function ChaosPeekToggle({
             : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
         }`}
       >
-        Before Chaos
+        Before Change
       </button>
       <button
         type="button"
@@ -37,7 +37,7 @@ export function ChaosPeekToggle({
             : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
         }`}
       >
-        Repaired Plan
+        After Change
       </button>
     </div>
   );

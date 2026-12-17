@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Download,
-  Play,
   Printer,
   Search,
   X,
@@ -288,57 +287,56 @@ function FloorplanWorkspace() {
     <div className="flex flex-col">
       {/* Compact Strategy & Quick Actions Bar */}
       <div className="no-print border-b border-[var(--border-subtle)] bg-white px-4 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2.5">
-        {/* Inline Strategy Priority Switcher */}
+        {/* Inline Priority Switcher (Plain labels, zero mystery numbers) */}
         <div
           role="radiogroup"
           aria-label="Seating priority"
           className="flex flex-wrap items-center gap-1.5"
         >
+          <span className="text-xs font-semibold text-[var(--ink-secondary)] mr-0.5">
+            Priority:
+          </span>
           {activeJob ? (
             sortedCandidateKeys.map((key) => {
-              const candidate = activeJob.candidates[key];
+              const meta = STRATEGY_META[key];
               const isSelected = selectedStrategy === key;
               return (
                 <button
                   key={key}
                   type="button"
                   role="radio"
+                  title={meta?.subtitle}
                   aria-checked={isSelected}
                   disabled={isPolling}
                   onClick={() => setSelectedStrategy(key)}
-                  className={`tactile-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  className={`tactile-btn inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
                     isSelected
                       ? "bg-[#0d2824] text-[#e3b65b]"
                       : "bg-[#f4f1ea] text-[var(--ink-primary)] hover:bg-[#e7e1d4]"
                   }`}
                 >
-                  <span>{STRATEGY_META[key]?.title ?? key}</span>
-                  {candidate && (
-                    <span className="font-mono text-[10.5px] opacity-80">
-                      {candidate.score.toFixed(0)}
-                    </span>
-                  )}
+                  {meta?.title ?? key}
                 </button>
               );
             })
           ) : (
             <span className="text-xs font-medium text-[var(--ink-secondary)]">
-              Run Initial Solve to compare priorities
+              Run Initial Solve to choose priority
             </span>
           )}
         </div>
 
-        {/* Search, Export & Primary Surprise Trigger */}
+        {/* Search, Export & Primary Late-RSVP Trigger */}
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
-          <div className="relative basis-full sm:basis-auto sm:w-48">
+          <div className="relative basis-full sm:basis-auto sm:w-52">
             <Search className="h-3.5 w-3.5 text-[#6f7772] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
-              aria-label="Find party or table"
+              aria-label="Find family or table"
               value={spotlightQuery}
               onChange={(e) => setSpotlightQuery(e.target.value)}
-              placeholder="Find party or T05 (/)"
+              placeholder="Search guest or T05 (/)"
               className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fbf9f4] pl-8 pr-7 py-1 text-base sm:text-xs text-[var(--ink-primary)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#c27d18]/30"
             />
             {spotlightQuery && (
@@ -357,6 +355,7 @@ function FloorplanWorkspace() {
             type="button"
             disabled={!activePlan}
             onClick={handleExportCsv}
+            title="Download seating chart as CSV spreadsheet"
             aria-label="Export seating plan as CSV"
             className="tactile-btn inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-40"
           >
@@ -368,24 +367,13 @@ function FloorplanWorkspace() {
             type="button"
             disabled={!activePlan}
             onClick={() => window.print()}
+            title="Print table cards for event coordinators"
             aria-label="Print table cards"
             className="tactile-btn inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-40"
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Print</span>
           </button>
-
-          {activeJob && (
-            <button
-              type="button"
-              disabled={isPolling}
-              onClick={() => void runSolve()}
-              className="tactile-btn hidden md:inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-50"
-            >
-              <Play className="h-3 w-3 text-[#0d2824]" />
-              <span>Re-run</span>
-            </button>
-          )}
 
           <button
             type="button"
@@ -396,17 +384,21 @@ function FloorplanWorkspace() {
                 "nearest"
               );
             }}
+            title="Test adding late-arriving guests or new rivalries without reshuffling the hall"
             className="tactile-btn ml-auto sm:ml-0 inline-flex items-center gap-1.5 rounded-lg bg-[#0d2824] px-3 py-1.5 text-xs font-semibold text-[#f6f3ec] hover:bg-[#153933]"
           >
             <Zap className="h-3.5 w-3.5 text-[#e3b65b]" />
-            <span>Surprise Test</span>
+            <span>Late-RSVP Test</span>
           </button>
         </div>
       </div>
 
-      {/* Ultra-Slim Calm Constraint Pill Strip */}
+      {/* Ultra-Slim Plain-English Health Bar */}
       <div className="no-print border-b border-[var(--border-subtle)] bg-[#fbf9f4] px-4 sm:px-5 py-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-[#0d2824]">
+        <span
+          className="inline-flex items-center gap-1.5 font-semibold text-[#0d2824]"
+          title="Over-capacity tables, separated feuds, and wheelchair access checks"
+        >
           <span
             className={`h-2 w-2 rounded-full ${
               !activePlan
@@ -418,10 +410,10 @@ function FloorplanWorkspace() {
           />
           {activePlan
             ? hardViolations === 0
-              ? "All Rules Safe"
-              : `${hardViolations} Rule Violations`
+              ? "0 Rule Conflicts"
+              : `${hardViolations} Rule Conflicts`
             : lastJob?.status === "FAILED"
-            ? "FAILED"
+            ? "Could not fit"
             : "Unseated"}
         </span>
 
@@ -430,7 +422,7 @@ function FloorplanWorkspace() {
           title={`${warmSeatsCap} heated seats available for ${elderSeatCost} elder-party seats`}
         >
           <span>
-            Elders Warm:{" "}
+            Elders Near Heaters:{" "}
             <strong className="font-mono">
               {metrics ? `${metrics.eldersInWarmZonePct}%` : "—"}
             </strong>
@@ -444,7 +436,7 @@ function FloorplanWorkspace() {
               }}
               className="rounded-full bg-[#fef2f2] border border-[#fecaca] px-2 py-0.5 text-[10.5px] font-semibold text-[#b91c1c] hover:bg-[#fee2e2]"
             >
-              {eldersInDraught} near cold door ↗
+              Show {eldersInDraught} at cold door ↗
             </button>
           )}
         </span>
@@ -457,7 +449,7 @@ function FloorplanWorkspace() {
         </span>
 
         <span className="text-[var(--ink-primary)] font-medium">
-          Feuds:{" "}
+          Rivalries:{" "}
           <strong className="font-mono">
             {metrics ? `${totalFeudPairs}/${totalFeudPairs} Apart` : "—"}
           </strong>
@@ -465,32 +457,9 @@ function FloorplanWorkspace() {
 
         <span className="text-[var(--ink-secondary)] font-medium sm:ml-auto">
           <strong className="font-mono text-[#047857]">{openChairs} open</strong>{" "}
-          of {metrics?.totalCapacity ?? totalCapacity} chairs
+          of {metrics?.totalCapacity ?? totalCapacity} seats
         </span>
       </div>
-
-      {strategyShiftNotice && strategyShiftNotice.changedTables.size > 0 && (
-        <div className="no-print border-b border-[#efd29a] bg-[#fff9ea] px-4 sm:px-5 py-1.5 text-xs text-[#704004] flex items-center justify-between gap-2">
-          <span>
-            <strong>{strategyShiftNotice.strategyTitle}:</strong>{" "}
-            {strategyShiftNotice.changedTables.size} tables updated
-            {strategyShiftNotice.warmDeltaPct !== 0 && (
-              <>
-                {" "}
-                ({strategyShiftNotice.warmDeltaPct > 0 ? "+" : ""}
-                {strategyShiftNotice.warmDeltaPct}% elders heated)
-              </>
-            )}
-          </span>
-          <button
-            type="button"
-            onClick={() => setStrategyShiftNotice(null)}
-            className="font-semibold text-[#8a5105] hover:underline shrink-0"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {spotlightTableIds && (
         <div className="no-print border-b border-[var(--border-subtle)] bg-[#fef5e2] px-4 sm:px-5 py-1.5 text-xs text-[#704004] flex items-center justify-between gap-2">
@@ -577,7 +546,7 @@ function FloorplanWorkspace() {
                   : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               }`}
             >
-              Table View
+              <span>Table Details</span>
               {selectedTableId ? ` · ${selectedTableId}` : ""}
             </button>
             <button
@@ -595,7 +564,7 @@ function FloorplanWorkspace() {
               }`}
             >
               <Zap className="h-3.5 w-3.5 text-[#c27d18]" />
-              <span>Surprise Test</span>
+              <span>Late-RSVP Test</span>
             </button>
           </div>
 

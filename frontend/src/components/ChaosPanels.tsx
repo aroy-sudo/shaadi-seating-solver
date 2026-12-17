@@ -307,8 +307,8 @@ export function LateRsvpRepairPanel({
               {disruptionComparison.partiesSaved !== null ? (
                 <>
                   , saving <strong>{disruptionComparison.partiesSaved}</strong>{" "}
-                  parties ({disruptionComparison.guestsSaved} guests) vs. full{" "}
-                  <code>BALANCED</code> solve (
+                  parties ({disruptionComparison.guestsSaved} guests) vs.
+                  reshuffling the whole hall (
                   {disruptionComparison.fullResolvePartiesMoved} moves).
                 </>
               ) : (

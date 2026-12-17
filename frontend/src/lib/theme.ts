@@ -131,28 +131,28 @@ export const STRATEGY_META: Record<
   { title: string; subtitle: string; badge: string }
 > = {
   BALANCED: {
-    title: "Balanced Harmony",
-    subtitle: "Optimal trade-off between elder warmth, VIP stage proximity & family cohesion",
-    badge: "Recommended",
+    title: "Balanced Mix",
+    subtitle: "Best all-round mix of heated seats for elders, front VIP seats, and keeping families together",
+    badge: "Default",
   },
   WARMTH_FIRST: {
-    title: "Warmth First",
-    subtitle: "Maximizes elders near patio heaters & away from entrance draughts",
-    badge: "Thermal Max",
+    title: "Keep Elders Warm",
+    subtitle: "Puts as many elders as possible near patio heaters and away from cold doors",
+    badge: "Warmth Priority",
   },
   FAMILY_FIRST: {
-    title: "Family Cohesion",
-    subtitle: "Keeps extended family & friend squads tightly grouped together",
-    badge: "Cluster Max",
+    title: "Keep Families Close",
+    subtitle: "Seats extended family and friend groups next to each other first",
+    badge: "Family Priority",
   },
   FAST_LOCAL_PATCH: {
-    title: "Fast Local Patch",
-    subtitle: "Minimal-disruption repair moving only the fewest tables for late RSVPs",
-    badge: "Low Churn",
+    title: "Quick Swap",
+    subtitle: "Seats late arrivals by moving only the fewest nearby tables",
+    badge: "Low Disruption",
   },
   FULL_MIN_DISRUPTION: {
-    title: "Full Min-Disruption",
-    subtitle: "Global CP-SAT escalation minimizing total displaced guests across hall",
-    badge: "Escalated",
+    title: "Full Rebalance",
+    subtitle: "Re-optimizes the hall while keeping existing moves as low as possible",
+    badge: "Smart Rebalance",
   },
 };

@@ -27,14 +27,14 @@ const NAV_ITEMS = [
   { href: "/", label: "Seating Plan", mobileLabel: "Plan", icon: LayoutGrid },
   {
     href: "/simulator",
-    label: "Late Surprises",
-    mobileLabel: "Surprises",
+    label: "Late Changes",
+    mobileLabel: "Changes",
     icon: Zap,
   },
   {
     href: "/strategies",
-    label: "Priorities",
-    mobileLabel: "Priorities",
+    label: "Trade-offs & AWS",
+    mobileLabel: "Trade-offs",
     icon: SlidersHorizontal,
   },
   { href: "/guests", label: "Guest List", mobileLabel: "Guests", icon: Users },
@@ -121,10 +121,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     Boolean(error) ||
     (lastJob?.status === "FAILED" && lastJob.jobId !== dismissedFailedJobId);
 
-  const durationLabel = jobForTelemetry?.timingsMs.total
-    ? `${(jobForTelemetry.timingsMs.total / 1000).toFixed(2)}s`
-    : null;
-
   const isNavActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname?.startsWith(href);
 
@@ -180,7 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        {/* Right Telemetry, Guide & Reset Controls */}
+        {/* Right Status, How It Works & Reset Controls */}
         <div
           ref={topActionsRef}
           className="flex items-center gap-1.5 shrink-0"
@@ -192,7 +188,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               setOpenPopover((v) => (v === "TELEMETRY" ? null : "TELEMETRY"));
             }}
             aria-expanded={openPopover === "TELEMETRY"}
-            aria-label="Solver Telemetry"
+            aria-label="Solver Status and Timings"
+            title="View solver runtime and AWS execution status"
             className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[#11312c] hover:bg-[#17403a] border border-[#1f4d45] px-2.5 py-1.5 text-xs font-medium text-[#f6f3ec]"
           >
             <span
@@ -206,13 +203,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
             <Activity className="h-3.5 w-3.5 text-[#8ca8a1] hidden sm:inline" />
             <span className="hidden sm:inline">
-              {mockMode ? "Mock" : "AWS"}
+              {mockMode ? "Demo Mode" : "Live AWS"}
             </span>
-            {durationLabel && (
-              <span className="font-mono text-[11px] text-[#e3b65b]">
-                {durationLabel}
-              </span>
-            )}
           </button>
 
           <button
@@ -224,11 +216,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             }}
             aria-expanded={openPopover === "DEMO_GUIDE"}
-            aria-label="Quick Judge Guide"
+            aria-label="How This App Works"
+            title="Read a quick 30-second explanation of how the seating solver works"
             className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[#11312c] hover:bg-[#17403a] border border-[#1f4d45] px-2.5 py-1.5 text-xs font-medium text-[#f6f3ec]"
           >
             <BookOpen className="h-3.5 w-3.5 text-[#e3b65b]" />
-            <span className="hidden sm:inline">Guide</span>
+            <span className="hidden sm:inline">How It Works</span>
           </button>
 
           <button
@@ -236,10 +229,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             disabled={isBooting || isPolling}
             onClick={() => void resetDemo()}
             aria-label="Reset Demo"
+            title="Reset all late changes back to the original 400-guest hall"
             className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[#11312c] hover:bg-[#17403a] border border-[#1f4d45] px-2.5 py-1.5 text-xs font-medium text-[#e2ece9] disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5 text-[#a6bdb7]" />
-            <span className="hidden sm:inline">Reset</span>
+            <span className="hidden sm:inline">Reset Demo</span>
           </button>
         </div>
       </header>

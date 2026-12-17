@@ -87,7 +87,7 @@ export function TableInspector({
 
     for (const p of event.parties) {
       if (p.pinnedTableId) {
-        addItem(p.pinnedTableId, `${p.pinnedTableId} · ${p.name}`, "Pinned VIP");
+        addItem(p.pinnedTableId, `${p.pinnedTableId} · ${p.name}`, "Fixed VIP");
       }
     }
 
@@ -97,14 +97,14 @@ export function TableInspector({
       addItem(
         assignments[firstFeudParty.partyId],
         `${assignments[firstFeudParty.partyId]} · ${firstFeudParty.name}`,
-        "Feud Separated"
+        "Kept Apart"
       );
       const enemy = partiesById.get(firstFeudParty.mustAvoid[0]);
       if (enemy) {
         addItem(
           assignments[enemy.partyId],
           `${assignments[enemy.partyId]} · ${enemy.name}`,
-          "Feud Separated"
+          "Kept Apart"
         );
       }
     }
@@ -117,7 +117,7 @@ export function TableInspector({
       addItem(
         draughtElderSummary.table.tableId,
         `${draughtElderSummary.table.tableId} · ${elderParty?.name ?? "Draught Overflow"}`,
-        "Elder Draught Alert"
+        "Elder Near Cold Door"
       );
     }
 
@@ -163,9 +163,9 @@ export function TableInspector({
           </div>
           <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] overflow-hidden">
             {quickJumps.map((item) => {
-              const badgeTone = item.tag.includes("Draught")
+              const badgeTone = item.tag.includes("Cold")
                 ? "bg-[#fef2f2] text-[#b91c1c] border border-[#fecaca]"
-                : item.tag.includes("Feud")
+                : item.tag.includes("Apart")
                 ? "bg-[#fdf1f3] text-[#8e2638] border border-[#ecc4cc]"
                 : "bg-[#fef5e2] text-[#8a5105] border border-[#efd29a]";
               return (
