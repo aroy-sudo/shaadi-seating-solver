@@ -17,6 +17,7 @@ import {
   PartyConstraintBadges,
   ThermalZoneBadge,
 } from "@/components/ConstraintBadges";
+import { TableMiniDiagram } from "@/components/TableMiniDiagram";
 import { useShaadi } from "@/context/ShaadiProvider";
 import {
   buildTableSummaries,
@@ -52,10 +53,12 @@ export function TableInspector({
     runRsvpPatch,
   } = useShaadi();
   const [pinDrafts, setPinDrafts] = useState<Record<string, string>>({});
+  const [hoveredPartyId, setHoveredPartyId] = useState<string | null>(null);
 
   useEffect(() => {
     setPinDrafts({});
-  }, [activeJob?.jobId]);
+    setHoveredPartyId(null);
+  }, [activeJob?.jobId, selectedTableId]);
 
   const partiesById = useMemo(
     () => new Map((event?.parties ?? []).map((p) => [p.partyId, p])),
@@ -261,7 +264,9 @@ export function TableInspector({
 
         <div className="space-y-1.5">
           <div className="flex justify-between text-[13px] tabular-nums">
-            <span className="text-[var(--ink-secondary)] font-medium">Seat Cost Used</span>
+            <span className="text-[var(--ink-secondary)] font-medium">
+              Chairs Filled (Seat Cost)
+            </span>
             <span className="font-mono font-bold text-[var(--ink-primary)]">
               {seatsUsed} / {table.capacity}
             </span>
@@ -280,8 +285,12 @@ export function TableInspector({
           </div>
           <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)] tabular-nums">
             <span>
-              {summary.guestsCount} guests · {summary.wheelchairsCount}{" "}
-              wheelchair buffer{summary.wheelchairsCount === 1 ? "" : "s"}
+              {summary.guestsCount} guests
+              {summary.wheelchairsCount > 0
+                ? ` + ${summary.wheelchairsCount} wheelchair bay${
+                    summary.wheelchairsCount === 1 ? "" : "s"
+                  }`
+                : ""}
             </span>
             <span className="text-xs font-medium">
               {STRATEGY_META[selectedStrategy]?.title ??
@@ -289,6 +298,14 @@ export function TableInspector({
             </span>
           </div>
         </div>
+
+        <TableMiniDiagram
+          table={table}
+          parties={parties}
+          seatsUsed={seatsUsed}
+          hoveredPartyId={hoveredPartyId}
+          onHoverParty={setHoveredPartyId}
+        />
       </div>
 
       {/* Seated Parties List (Flat, hairline-divided — zero nested cards) */}
@@ -330,7 +347,11 @@ export function TableInspector({
             return (
               <div
                 key={party.partyId}
-                className="p-4 sm:px-5 bg-white space-y-2.5"
+                onMouseEnter={() => setHoveredPartyId(party.partyId)}
+                onMouseLeave={() => setHoveredPartyId(null)}
+                className={`p-4 sm:px-5 space-y-2.5 transition-colors ${
+                  hoveredPartyId === party.partyId ? "bg-[#faf7f0]" : "bg-white"
+                }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1.5">

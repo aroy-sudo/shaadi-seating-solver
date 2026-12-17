@@ -75,6 +75,7 @@ export default function StrategiesPage() {
     selectedStrategy,
     setSelectedStrategy,
     isPolling,
+    pollingMessage,
     runSolve,
   } = useShaadi();
 
@@ -499,6 +500,8 @@ export default function StrategiesPage() {
               addedPartyIds={
                 activeJob?.mode === "LATE_RSVP" ? lastAddedPartyIds : []
               }
+              isSolving={isPolling}
+              solvingMessage={pollingMessage}
             />
           </div>
         </div>

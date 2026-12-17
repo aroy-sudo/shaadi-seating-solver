@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { Flame, Loader2, Play, Zap } from "lucide-react";
+import { Flame, Loader2, Play } from "lucide-react";
 import { ChaosPeekToggle } from "@/components/ChaosPeekToggle";
 import { CHAOS_PRESETS } from "@/lib/chaosPresets";
 import type {
@@ -131,6 +131,7 @@ interface LateRsvpRepairPanelProps {
   peekBeforeChaos: boolean;
   onPeekChange: (peek: boolean) => void;
   highlightedMovePartyId: string | null;
+  onHoverMove?: (partyId: string | null) => void;
   onSelectAddedTable: (tableId: string) => void;
   onInspectAddedTable?: (tableId: string) => void;
   onSelectMove: (move: MoveRecord) => void;
@@ -148,6 +149,7 @@ export function LateRsvpRepairPanel({
   peekBeforeChaos,
   onPeekChange,
   highlightedMovePartyId,
+  onHoverMove,
   onSelectAddedTable,
   onInspectAddedTable,
   onSelectMove,
@@ -164,6 +166,21 @@ export function LateRsvpRepairPanel({
       }));
   }, [event.parties, addedIdSet, activePlan]);
 
+  const untouchedTablesInfo = useMemo(() => {
+    const touched = new Set<string>();
+    for (const move of lateRsvpDiff.moves) {
+      touched.add(move.fromTableId);
+      touched.add(move.toTableId);
+    }
+    for (const { tableId } of newlyAddedParties) {
+      if (tableId) touched.add(tableId);
+    }
+    const total = Math.max(1, event.tables.length);
+    const untouched = Math.max(0, total - touched.size);
+    const untouchedPct = Math.round((untouched / total) * 100);
+    return { total, touched: touched.size, untouched, untouchedPct };
+  }, [event.tables.length, lateRsvpDiff.moves, newlyAddedParties]);
+
   const inner = (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -175,7 +192,7 @@ export function LateRsvpRepairPanel({
           }
         >
           {wrappedInCard
-            ? "Late-RSVP Patch & Escalation Audit"
+            ? "Minimal-Disruption Result"
             : "Repair Result"}
         </span>
         <span
@@ -186,13 +203,28 @@ export function LateRsvpRepairPanel({
           }`}
         >
           {lateRsvpDiff.escalationTriggered
-            ? wrappedInCard
-              ? "Escalated: FULL_MIN_DISRUPTION"
-              : "FULL_MIN_DISRUPTION"
-            : wrappedInCard
-            ? "Resolved: FAST_LOCAL_PATCH"
-            : "FAST_LOCAL_PATCH"}
+            ? "Smart Full Rebalance"
+            : "Quick Local Swap"}
         </span>
+      </div>
+
+      {/* Visual Calm Bar: Shows how almost the entire hall stayed untouched */}
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[#fbf9f4] p-2.5 space-y-1.5 text-xs tabular-nums">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold text-[#047857]">
+            {untouchedTablesInfo.untouched} of {untouchedTablesInfo.total} tables
+            untouched ({untouchedTablesInfo.untouchedPct}%)
+          </span>
+          <span className="font-mono text-[11px] text-[#8a5105] font-semibold">
+            {untouchedTablesInfo.touched} touched
+          </span>
+        </div>
+        <div className="h-2 w-full rounded-full bg-[#fef5e2] border border-[#efd29a]/60 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[#047857] transition-all duration-300"
+            style={{ width: `${untouchedTablesInfo.untouchedPct}%` }}
+          />
+        </div>
       </div>
 
       {baselineAssignments && (
@@ -307,6 +339,8 @@ export function LateRsvpRepairPanel({
               <button
                 key={`${move.partyId}-${move.toTableId}`}
                 type="button"
+                onMouseEnter={() => onHoverMove?.(move.partyId)}
+                onMouseLeave={() => onHoverMove?.(null)}
                 onClick={() => onSelectMove(move)}
                 className={`tactile-btn w-full text-left px-3 py-2.5 text-xs ${
                   active ? "bg-[#fef5e2]" : "bg-white hover:bg-[#f8f5ee]"
@@ -345,15 +379,6 @@ export function LateRsvpRepairPanel({
   return (
     <div className="space-y-3 pt-2 border-t border-[var(--border-subtle)]">
       {inner}
-    </div>
-  );
-}
-
-export function ChaosPresetCardHeader() {
-  return (
-    <div className="flex items-center gap-2">
-      <Zap className="h-4 w-4 text-[#c27d18]" />
-      <h2 className="text-sm font-bold text-[#0d2824]">1-Click Chaos Presets</h2>
     </div>
   );
 }

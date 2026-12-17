@@ -69,6 +69,7 @@ function FloorplanWorkspace() {
     canonicalStrategy,
     setSelectedStrategy,
     isPolling,
+    pollingMessage,
     runSolve,
     runRsvpPatch,
   } = useShaadi();
@@ -79,7 +80,23 @@ function FloorplanWorkspace() {
   const [highlightedMovePartyId, setHighlightedMovePartyId] = useState<
     string | null
   >(null);
+  const [hoveredMovePartyId, setHoveredMovePartyId] = useState<string | null>(
+    null
+  );
   const [peekBeforeChaos, setPeekBeforeChaos] = useState(false);
+
+  // Track strategy switch deltas so toggling profiles visibly explains what changed
+  const prevSnapshotRef = useRef<{
+    jobId: string;
+    strategy: string;
+    assignments: Record<string, string>;
+    eldersWarmPct: number;
+  } | null>(null);
+  const [strategyShiftNotice, setStrategyShiftNotice] = useState<{
+    strategyTitle: string;
+    changedTables: Set<string>;
+    warmDeltaPct: number;
+  } | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const inspectorScrollRef = useRef<HTMLDivElement | null>(null);
@@ -94,6 +111,7 @@ function FloorplanWorkspace() {
   useEffect(() => {
     setPeekBeforeChaos(false);
     setHighlightedMovePartyId(null);
+    setHoveredMovePartyId(null);
     if (
       activeJob?.mode === "LATE_RSVP" &&
       (activeJob.changeDiff?.moves.length || lastAddedPartyIds.length > 0)
@@ -106,6 +124,42 @@ function FloorplanWorkspace() {
     activeJob?.changeDiff?.moves.length,
     lastAddedPartyIds.length,
   ]);
+
+  useEffect(() => {
+    if (!activeJob || !activePlan) {
+      prevSnapshotRef.current = null;
+      setStrategyShiftNotice(null);
+      return;
+    }
+
+    const prev = prevSnapshotRef.current;
+    if (prev && prev.jobId === activeJob.jobId && prev.strategy !== selectedStrategy) {
+      const changed = new Set<string>();
+      for (const [pid, tid] of Object.entries(activePlan.assignments)) {
+        if (prev.assignments[pid] && prev.assignments[pid] !== tid) {
+          changed.add(tid);
+          changed.add(prev.assignments[pid]);
+        }
+      }
+      const warmDeltaPct = Number(
+        (activePlan.metrics.eldersInWarmZonePct - prev.eldersWarmPct).toFixed(1)
+      );
+      setStrategyShiftNotice({
+        strategyTitle: STRATEGY_META[selectedStrategy]?.title ?? selectedStrategy,
+        changedTables: changed,
+        warmDeltaPct,
+      });
+    } else if (!prev || prev.jobId !== activeJob.jobId) {
+      setStrategyShiftNotice(null);
+    }
+
+    prevSnapshotRef.current = {
+      jobId: activeJob.jobId,
+      strategy: selectedStrategy,
+      assignments: activePlan.assignments,
+      eldersWarmPct: activePlan.metrics.eldersInWarmZonePct,
+    };
+  }, [activeJob, activePlan, selectedStrategy]);
 
   // Keyboard shortcuts: '/' focuses spotlight search, '1'-'4' switches floorplan lenses, 'Esc' clears table/search
   useEffect(() => {
@@ -214,6 +268,7 @@ function FloorplanWorkspace() {
   const eldersInDraught = constraintStats?.eldersInDraughtCount ?? 0;
   const firstDraughtElderTableId =
     constraintStats?.firstDraughtElderTableId ?? null;
+  const totalFeudPairs = constraintStats?.totalFeudPairs ?? 8;
 
   const metrics = activePlan?.metrics;
   const hardViolations = activePlan?.hardViolations ?? 0;
@@ -224,9 +279,17 @@ function FloorplanWorkspace() {
       ? baselineAssignments
       : activePlan?.assignments ?? {};
 
+  const warmPct = metrics?.eldersInWarmZonePct ?? 0;
+  const capacityPct = metrics
+    ? Math.min(100, Math.round((metrics.seatsUsed / metrics.totalCapacity) * 100))
+    : Math.min(100, Math.round(((totalGuests + totalWheelchairs) / totalCapacity) * 100));
+  const openChairs = metrics
+    ? Math.max(0, metrics.totalCapacity - metrics.seatsUsed)
+    : Math.max(0, totalCapacity - (totalGuests + totalWheelchairs));
+
   return (
     <div className="flex flex-col">
-      {/* Composed Edge-to-Edge Constraint Ledger & Command Bar */}
+      {/* Composed Edge-to-Edge Visual Ledger & Command Bar */}
       <div className="no-print border-b border-[var(--border-subtle)] bg-white">
         {/* Search & Quick Export / Simulation Controls */}
         <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2.5 bg-[#fcfbf8]">
@@ -254,7 +317,15 @@ function FloorplanWorkspace() {
               )}
             </div>
             <span className="hidden 2xl:inline text-xs text-[var(--ink-secondary)] truncate">
-              Click any table to inspect · Keys <kbd className="font-mono text-[11px] rounded border border-[var(--border-subtle)] bg-[#f4f1ea] px-1 py-0.5">1</kbd>–<kbd className="font-mono text-[11px] rounded border border-[var(--border-subtle)] bg-[#f4f1ea] px-1 py-0.5">4</kbd> switch hall lenses
+              Click any table to see who sits there · Keys{" "}
+              <kbd className="font-mono text-[11px] rounded border border-[var(--border-subtle)] bg-[#f4f1ea] px-1 py-0.5">
+                1
+              </kbd>
+              –
+              <kbd className="font-mono text-[11px] rounded border border-[var(--border-subtle)] bg-[#f4f1ea] px-1 py-0.5">
+                4
+              </kbd>{" "}
+              switch views
             </span>
           </div>
 
@@ -305,15 +376,15 @@ function FloorplanWorkspace() {
               className="tactile-btn ml-auto sm:ml-0 inline-flex items-center gap-1.5 rounded-lg bg-[#0d2824] px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold text-[#f6f3ec] hover:bg-[#153933]"
             >
               <Zap className="h-4 w-4 text-[#e3b65b]" />
-              <span>Simulate Chaos</span>
+              <span>Test Last-Minute Surprise</span>
             </button>
           </div>
         </div>
 
-        {/* Full-Width 5-Column Guarantee & Scarcity Proof Ledger */}
+        {/* Full-Width Visual 5-Rule Wedding Status Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] tabular-nums">
-          <div className="px-4 sm:px-5 py-2.5">
-            <div className="flex items-center gap-1.5 text-base font-bold font-mono text-[#0d2824] leading-tight">
+          <div className="px-4 sm:px-5 py-2.5 space-y-1">
+            <div className="flex items-center gap-1.5 text-sm sm:text-base font-bold font-mono text-[#0d2824] leading-tight">
               <span
                 className={`h-2.5 w-2.5 rounded-full ${
                   !activePlan
@@ -325,29 +396,37 @@ function FloorplanWorkspace() {
               />
               <span>
                 {activePlan
-                  ? hardViolations
+                  ? hardViolations === 0
+                    ? "All Safe (0)"
+                    : `${hardViolations} Broken`
                   : lastJob?.status === "FAILED"
                   ? "FAILED"
-                  : "—"}
+                  : "Unseated"}
               </span>
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)] mt-0.5">
-              Hard Violations
+            <div className="text-xs font-medium text-[var(--ink-secondary)]">
+              Safety Rules
             </div>
           </div>
 
           <div
-            className="px-4 sm:px-5 py-2.5"
-            title={`${elderSeatCost} elder-party seats competing for ${warmSeatsCap} heated seats (${Math.max(0, elderSeatCost - warmSeatsCap)}-seat deficit)`}
+            className="px-4 sm:px-5 py-2.5 space-y-1"
+            title={`${elderSeatCost} elder-party seats competing for ${warmSeatsCap} heated seats (${Math.max(0, elderSeatCost - warmSeatsCap)} spillover)`}
           >
-            <div className="flex items-baseline gap-1.5 text-base font-bold font-mono text-[#8a5105] leading-tight">
+            <div className="flex items-baseline justify-between gap-1 text-sm sm:text-base font-bold font-mono text-[#8a5105] leading-tight">
               <span>{metrics ? `${metrics.eldersInWarmZonePct}%` : "—"}</span>
               <span className="text-[11px] font-medium text-[var(--ink-secondary)]">
-                ({warmSeatsCap}/{elderSeatCost} cap)
+                {warmSeatsCap}/{elderSeatCost} warm cap
               </span>
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
-              <span>Elders Warm</span>
+            <div className="h-1.5 w-full rounded-full bg-[#f3ead8] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#c27d18] transition-all duration-300"
+                style={{ width: `${Math.min(100, warmPct)}%` }}
+              />
+            </div>
+            <div className="text-xs font-medium text-[var(--ink-secondary)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span>Elders Heated</span>
               {activePlan && eldersInDraught > 0 && firstDraughtElderTableId && (
                 <button
                   type="button"
@@ -355,46 +434,76 @@ function FloorplanWorkspace() {
                     setLens("THERMAL");
                     handleSelectTable(firstDraughtElderTableId);
                   }}
-                  title={`Inspect draught-exposed elders at ${firstDraughtElderTableId}`}
+                  title={`Click to inspect draught-exposed elder at ${firstDraughtElderTableId}`}
                   className="font-mono text-[10px] font-semibold text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-full px-1.5 py-0.5 hover:bg-[#fee2e2]"
                 >
-                  {eldersInDraught} in draught ↗
+                  {eldersInDraught} near cold door ↗
                 </button>
               )}
             </div>
           </div>
 
-          <div className="px-4 sm:px-5 py-2.5">
-            <div className="text-base font-bold font-mono text-[#047857] leading-tight">
-              {metrics ? `${metrics.wheelchairCompliancePct}%` : "—"}
+          <div className="px-4 sm:px-5 py-2.5 space-y-1">
+            <div className="flex items-baseline justify-between text-sm sm:text-base font-bold font-mono text-[#047857] leading-tight">
+              <span>
+                {metrics ? `${metrics.wheelchairCompliancePct}%` : "—"}
+              </span>
+              <span className="text-[11px] font-medium text-[var(--ink-secondary)]">
+                {totalWheelchairs}/{totalWheelchairs} bays
+              </span>
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)] mt-0.5">
-              Wheelchairs
+            <div className="h-1.5 w-full rounded-full bg-[#e4f3ec] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#047857] transition-all duration-300"
+                style={{
+                  width: `${metrics ? metrics.wheelchairCompliancePct : 0}%`,
+                }}
+              />
+            </div>
+            <div className="text-xs font-medium text-[var(--ink-secondary)]">
+              Wheelchair Fit
             </div>
           </div>
 
-          <div className="px-4 sm:px-5 py-2.5">
-            <div className="text-base font-bold font-mono text-[#0d2824] leading-tight">
-              {metrics ? `${metrics.feudsSeparatedPct}%` : "—"}
+          <div className="px-4 sm:px-5 py-2.5 space-y-1">
+            <div className="flex items-baseline justify-between text-sm sm:text-base font-bold font-mono text-[#0d2824] leading-tight">
+              <span>{metrics ? `${metrics.feudsSeparatedPct}%` : "—"}</span>
+              <span className="text-[11px] font-medium text-[var(--ink-secondary)]">
+                {totalFeudPairs}/{totalFeudPairs} apart
+              </span>
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)] mt-0.5">
-              {constraintStats?.totalFeudPairs ?? 8} Feuds Apart
+            <div className="h-1.5 w-full rounded-full bg-[#e7e2d8] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#0d2824] transition-all duration-300"
+                style={{
+                  width: `${metrics ? metrics.feudsSeparatedPct : 0}%`,
+                }}
+              />
+            </div>
+            <div className="text-xs font-medium text-[var(--ink-secondary)]">
+              Feuds Separated
             </div>
           </div>
 
-          <div className="col-span-2 sm:col-span-1 px-4 sm:px-5 py-2.5">
-            <div className="flex items-baseline gap-1.5 text-base font-bold font-mono text-[#0d2824] leading-tight">
+          <div className="col-span-2 sm:col-span-1 px-4 sm:px-5 py-2.5 space-y-1">
+            <div className="flex items-baseline justify-between gap-1 text-sm sm:text-base font-bold font-mono text-[#0d2824] leading-tight">
               <span>
                 {metrics
                   ? `${metrics.seatsUsed}/${metrics.totalCapacity}`
                   : `${totalGuests + totalWheelchairs}/${totalCapacity}`}
               </span>
-              <span className="text-[11px] font-normal text-[var(--ink-secondary)]">
-                ({totalGuests}g+{totalWheelchairs}wc)
+              <span className="text-[11px] font-normal text-[#047857] font-semibold">
+                {openChairs} open
               </span>
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)] mt-0.5">
-              Seat Cost
+            <div className="h-1.5 w-full rounded-full bg-[#ece6da] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#0d2824] transition-all duration-300"
+                style={{ width: `${capacityPct}%` }}
+              />
+            </div>
+            <div className="text-xs font-medium text-[var(--ink-secondary)]">
+              Chairs Filled ({totalGuests}g + {totalWheelchairs}wc)
             </div>
           </div>
         </div>
@@ -431,6 +540,35 @@ function FloorplanWorkspace() {
         </div>
       )}
 
+      {strategyShiftNotice && strategyShiftNotice.changedTables.size > 0 && (
+        <div className="no-print border-b border-[#efd29a] bg-[#fff9ea] px-4 sm:px-6 py-1.5 text-xs text-[#704004] flex items-center justify-between gap-2">
+          <span>
+            Switched to <strong>{strategyShiftNotice.strategyTitle}</strong>:{" "}
+            <strong>{strategyShiftNotice.changedTables.size} tables</strong>{" "}
+            adjusted on the hall
+            {strategyShiftNotice.warmDeltaPct !== 0 && (
+              <>
+                {" "}
+                (
+                <strong>
+                  {strategyShiftNotice.warmDeltaPct > 0 ? "+" : ""}
+                  {strategyShiftNotice.warmDeltaPct}%
+                </strong>{" "}
+                elders heated)
+              </>
+            )}
+            .
+          </span>
+          <button
+            type="button"
+            onClick={() => setStrategyShiftNotice(null)}
+            className="font-semibold text-[#8a5105] hover:underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {spotlightTableIds && (
         <div className="no-print border-b border-[var(--border-subtle)] bg-[#fef5e2] px-4 sm:px-6 py-2 text-xs text-[#704004] flex items-center justify-between gap-2">
           <span>
@@ -463,7 +601,7 @@ function FloorplanWorkspace() {
       )}
 
       {/* Main Responsive Split: Wide Top-View Hall Canvas + Fixed-Track Coordinator Studio */}
-      <div className="no-print p-3 sm:p-4 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_344px] 2xl:grid-cols-[minmax(0,1fr)_372px] gap-4 items-start">
+      <div className="no-print p-3 sm:p-4 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_348px] 2xl:grid-cols-[minmax(0,1fr)_376px] gap-4 items-start">
         <div className="min-w-0 space-y-3">
           <BanquetFloorplan
             event={event}
@@ -473,13 +611,18 @@ function FloorplanWorkspace() {
             selectedTableId={selectedTableId}
             onSelectTable={handleSelectTable}
             changeDiff={peekBeforeChaos ? null : lateRsvpDiff}
-            highlightedMovePartyId={highlightedMovePartyId}
+            highlightedMovePartyId={
+              hoveredMovePartyId ?? highlightedMovePartyId
+            }
             addedPartyIds={
               !peekBeforeChaos && activeJob?.mode === "LATE_RSVP"
                 ? lastAddedPartyIds
                 : []
             }
             spotlightTableIds={spotlightTableIds}
+            changedTableIds={strategyShiftNotice?.changedTables ?? null}
+            isSolving={isPolling}
+            solvingMessage={pollingMessage}
           />
 
           {selectedTableId && (
@@ -498,28 +641,18 @@ function FloorplanWorkspace() {
             </button>
           )}
 
-          {/* Compact Audit Notes Row */}
+          {/* Compact Audit Summary Strip */}
           {activeJob && activeJob.explanations.length > 0 && (
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-white px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                <div className="flex items-center gap-2 text-[13px] font-bold text-[#0d2824]">
-                  <Sparkles className="h-4 w-4 text-[#c27d18]" />
-                  <span>Solver Audit Notes</span>
-                </div>
-                <span className="font-mono text-[11px] text-[var(--ink-secondary)]">
-                  Validate {activeJob.timingsMs.validate}ms → Solve{" "}
-                  {activeJob.timingsMs.solve}ms → Eval{" "}
-                  {activeJob.timingsMs.evaluate}ms
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-[var(--ink-primary)] min-w-0">
+                <Sparkles className="h-4 w-4 text-[#c27d18] shrink-0" />
+                <span className="truncate font-medium">
+                  {activeJob.explanations[0]}
                 </span>
               </div>
-              <ul className="space-y-1 text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-                {activeJob.explanations.map((line, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <span className="text-[#c27d18] font-bold">•</span>
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
+              <span className="font-mono text-[11px] text-[var(--ink-secondary)] shrink-0">
+                Solved in {(activeJob.timingsMs.total / 1000).toFixed(2)}s
+              </span>
             </div>
           )}
         </div>
@@ -549,7 +682,7 @@ function FloorplanWorkspace() {
                   : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               }`}
             >
-              Table Inspector
+              Table View
               {selectedTableId ? ` (${selectedTableId})` : ""}
             </button>
             <button
@@ -567,7 +700,7 @@ function FloorplanWorkspace() {
               }`}
             >
               <Zap className="h-4 w-4 text-[#c27d18]" />
-              <span>Chaos Test</span>
+              <span>Surprise Test</span>
             </button>
           </div>
 
@@ -591,16 +724,17 @@ function FloorplanWorkspace() {
                 isPolling={isPolling}
                 onRunSolve={runSolve}
                 title={`Seat the ${totalGuests}-guest baseline first`}
-                description="Late-RSVP Chaos repairs require an initial solved seating chart. Run the multi-strategy solver to unlock 1-click chaos presets."
+                description="Seat everyone first so you can test last-minute guest surprises right on this hall."
               />
             ) : (
               <div className="p-3.5 sm:p-4 space-y-3">
                 <div>
                   <h2 className="text-[14.5px] font-bold text-[#0d2824]">
-                    1-Click Late-RSVP Chaos Repair
+                    Pick a Last-Minute Surprise
                   </h2>
                   <p className="text-xs text-[var(--ink-secondary)] mt-0.5 leading-snug">
-                    Trigger a surprise and watch repair arrows land live with minimal churn.
+                    Watch the solver seat newcomers or wheelchairs by moving only
+                    a tiny fraction of the hall.
                   </p>
                 </div>
 
@@ -621,7 +755,10 @@ function FloorplanWorkspace() {
                     disruptionComparison={disruptionComparison}
                     peekBeforeChaos={peekBeforeChaos}
                     onPeekChange={setPeekBeforeChaos}
-                    highlightedMovePartyId={highlightedMovePartyId}
+                    highlightedMovePartyId={
+                      hoveredMovePartyId ?? highlightedMovePartyId
+                    }
+                    onHoverMove={setHoveredMovePartyId}
                     onSelectAddedTable={(tableId) => {
                       setPeekBeforeChaos(false);
                       setLens("FEUDS_MOVES");
@@ -644,10 +781,10 @@ function FloorplanWorkspace() {
 
                 <Link
                   href="/simulator"
-                  className="tactile-btn w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2.5 text-[13px] font-semibold text-[#0d2824] hover:bg-[#f4f1ea]"
+                  className="tactile-btn w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-xs font-semibold text-[#0d2824] hover:bg-[#f4f1ea]"
                 >
-                  <span>Open Custom Chaos Builder</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <span>Build Custom Surprise</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             )}

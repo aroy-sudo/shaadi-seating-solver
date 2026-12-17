@@ -20,6 +20,7 @@ interface FloorplanTableNodeProps {
   repair: RepairFlags;
   isDimmed: boolean;
   isSpotlighted: boolean;
+  isStrategyChanged?: boolean;
   onSelect: (tableId: string) => void;
   onHoverChange: (tableId: string | null) => void;
   onFocusChange: (tableId: string | null) => void;
@@ -35,6 +36,7 @@ export function FloorplanTableNode({
   repair,
   isDimmed,
   isSpotlighted,
+  isStrategyChanged = false,
   onSelect,
   onHoverChange,
   onFocusChange,
@@ -152,6 +154,19 @@ export function FloorplanTableNode({
         />
       )}
 
+      {/* Strategy-Shift Transient Halo */}
+      {isStrategyChanged && !isSelected && (
+        <circle
+          cx="0"
+          cy="0"
+          r="46"
+          fill="none"
+          stroke="#c27d18"
+          strokeWidth="2.4"
+          className="svg-shift-halo"
+        />
+      )}
+
       {/* Spotlight Search Match Ring */}
       {isSpotlighted && (
         <circle
@@ -223,6 +238,7 @@ export function FloorplanTableNode({
                   : "none"
               }
               strokeWidth={!slot && !isOverflow ? 1.1 : slot?.isBuffer ? 1 : 0}
+              className="svg-smooth-fill"
             />
           </g>
         );
@@ -236,6 +252,7 @@ export function FloorplanTableNode({
         fill={circleFill}
         stroke={isSelected ? "#0d2824" : ringStroke}
         strokeWidth={isSelected ? "3.2" : "2.3"}
+        className="svg-smooth-fill"
       />
       <circle
         cx="0"
@@ -341,26 +358,28 @@ export function FloorplanTableNode({
         </g>
       )}
 
-      {/* Draught-Exposed Elder Warning Seal */}
+      {/* Draught-Exposed Elder Warning Seal + Micro Label */}
       {summary?.hasElderInDraught && (
-        <g transform="translate(24, 24)">
-          <circle
-            cx="0"
-            cy="0"
-            r="8.5"
+        <g transform="translate(0, 45)">
+          <rect
+            x="-26"
+            y="-8"
+            width="52"
+            height="16"
+            rx="8"
             fill="#b91c1c"
             stroke="#fffdf9"
-            strokeWidth="1.4"
+            strokeWidth="1.3"
           />
           <text
             x="0"
-            y="3.5"
+            y="3"
             textAnchor="middle"
-            fontSize="10"
+            fontSize="8.5"
             fontWeight="800"
             fill="#ffffff"
           >
-            !
+            COLD ELDER
           </text>
         </g>
       )}

@@ -94,6 +94,37 @@ body {
   animation: ringPulse 2.1s var(--ease-out) infinite;
 }
 
+@keyframes flowTrail {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.svg-move-flow {
+  stroke-dasharray: 10 6;
+  animation: flowTrail 1.15s linear infinite;
+}
+
+@keyframes shiftHalo {
+  0%, 100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.svg-shift-halo {
+  animation: shiftHalo 1.2s var(--ease-out) 2 forwards;
+}
+
+.svg-smooth-fill {
+  transition: fill 260ms var(--ease-out), stroke 260ms var(--ease-out), opacity 180ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -105,7 +136,10 @@ body {
   }
   .tactile-btn,
   .popover-enter,
-  .svg-pulse-ring {
+  .svg-pulse-ring,
+  .svg-move-flow,
+  .svg-shift-halo,
+  .svg-smooth-fill {
     animation: none !important;
     transition: none !important;
   }

@@ -7,6 +7,7 @@ import {
   Flame,
   GitCompareArrows,
   Layers,
+  Loader2,
   Lock,
   Maximize2,
   Snowflake,
@@ -38,7 +39,10 @@ interface BanquetFloorplanProps {
   highlightedMovePartyId?: string | null;
   addedPartyIds?: string[];
   spotlightTableIds?: Set<string> | null;
+  changedTableIds?: Set<string> | null;
   showLensToolbar?: boolean;
+  isSolving?: boolean;
+  solvingMessage?: string | null;
 }
 
 const LENS_OPTIONS: {
@@ -75,7 +79,10 @@ export function BanquetFloorplan({
   highlightedMovePartyId,
   addedPartyIds = [],
   spotlightTableIds = null,
+  changedTableIds = null,
   showLensToolbar = true,
+  isSolving = false,
+  solvingMessage = null,
 }: BanquetFloorplanProps) {
   const [zoom, setZoom] = useState<number>(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -372,6 +379,7 @@ export function BanquetFloorplan({
                 }}
                 isDimmed={hasSpotlight && !isMatch}
                 isSpotlighted={hasSpotlight && isMatch}
+                isStrategyChanged={changedTableIds?.has(table.tableId) ?? false}
                 onSelect={(tid) => {
                   if (didPanRef.current) {
                     didPanRef.current = false;
@@ -395,6 +403,14 @@ export function BanquetFloorplan({
             tablesById={tablesById}
           />
         </svg>
+
+        {/* Live Solver Overlay Pill while Calculating */}
+        {isSolving && (
+          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-2 rounded-full bg-[#0d2824]/95 px-4 py-1.5 text-xs font-semibold text-[#f6f3ec] shadow-[0_12px_28px_-6px_rgba(13,40,36,0.4)] ring-1 ring-[#e3b65b]/40">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#e3b65b]" />
+            <span>{solvingMessage ?? "Optimizing banquet seating..."}</span>
+          </div>
+        )}
 
         {/* Sleek Emerald Floating Hover Tooltip */}
         {tooltipSummary && (

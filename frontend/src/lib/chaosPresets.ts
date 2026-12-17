@@ -48,8 +48,8 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
     id: "chacha-late-feud",
     title: "Chacha's +4 Late Guests + Uncle Feud",
     subtitle:
-      "Adds 4 extended-family guests (1 elder) at the last minute plus a newly discovered feud with a VIP table.",
-    badge: "FAST_LOCAL_PATCH",
+      "Seat 4 arriving family members (with 1 elder) away from a feuding VIP table without bumping others.",
+    badge: "+4 Guests · Local Fit",
     buildPayload: (event, activeJob) => {
       const newId = nextPartyId(event);
       const conflictTarget =
@@ -79,8 +79,8 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
     id: "sudden-wheelchair",
     title: "Sudden Wheelchair Need",
     subtitle:
-      "Upgrades an already-seated non-accessible party to require 1 Wheelchair Buffer (+1 wide-aisle seat), sparking clean swaps.",
-    badge: "2-Table Swap Proof",
+      "One seated family suddenly needs a wide-aisle wheelchair spot — watch the solver trade seats with minimal disruption.",
+    badge: "Minimal Swap",
     buildPayload: (event, activeJob, preferredStrategy) => {
       const { nonAccessible } = findNonAccessibleSeatedParties(
         event,
@@ -105,10 +105,10 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
   },
   {
     id: "multi-family-escalation",
-    title: "Multi-Family Overflow Escalation",
+    title: "Big Rush: +16 Guests & New Feuds",
     subtitle:
-      "Drops 4 late parties (+16 guests, 1 Wheelchair Buffer) and cross-table feuds to trigger FULL_MIN_DISRUPTION escalation.",
-    badge: "Escalation Test",
+      "Drops 4 late families (with elders & wheelchairs) plus new rivalries to trigger a full smart hall rebalance.",
+    badge: "Smart Escalation",
     buildPayload: (event, activeJob, preferredStrategy) => {
       const id1 = nextPartyId(event, 0);
       const id2 = nextPartyId(event, 1);

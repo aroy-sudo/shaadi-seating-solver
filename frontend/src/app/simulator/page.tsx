@@ -2,10 +2,12 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { BanquetFloorplan } from "@/components/BanquetFloorplan";
+import { ArrowRight, CheckCircle2, Sparkles, Zap } from "lucide-react";
 import {
-  ChaosPresetCardHeader,
+  BanquetFloorplan,
+  type FloorplanLens,
+} from "@/components/BanquetFloorplan";
+import {
   ChaosPresetList,
   LateRsvpRepairPanel,
   UnseatedSolvePrompt,
@@ -13,6 +15,8 @@ import {
 import { CustomChaosBuilder } from "@/components/CustomChaosBuilder";
 import { useShaadi } from "@/context/ShaadiProvider";
 import { CHAOS_PRESETS } from "@/lib/chaosPresets";
+
+type SimulatorTab = "PRESETS" | "CUSTOM";
 
 export default function SimulatorPage() {
   const {
@@ -26,6 +30,7 @@ export default function SimulatorPage() {
     constraintStats,
     canonicalStrategy,
     isPolling,
+    pollingMessage,
     runSolve,
     runRsvpPatch,
   } = useShaadi();
@@ -34,13 +39,31 @@ export default function SimulatorPage() {
   const [highlightedMovePartyId, setHighlightedMovePartyId] = useState<
     string | null
   >(null);
+  const [hoveredMovePartyId, setHoveredMovePartyId] = useState<string | null>(
+    null
+  );
   const [peekBeforeChaos, setPeekBeforeChaos] = useState(false);
+  const [inputTab, setInputTab] = useState<SimulatorTab>("PRESETS");
+  const [simLens, setSimLens] = useState<FloorplanLens>("THERMAL");
 
   useEffect(() => {
     setPeekBeforeChaos(false);
     setHighlightedMovePartyId(null);
+    setHoveredMovePartyId(null);
     setSelectedTableId(null);
-  }, [activeJob?.jobId]);
+    if (
+      activeJob?.mode === "LATE_RSVP" &&
+      ((activeJob.changeDiff?.moves.length ?? 0) > 0 ||
+        lastAddedPartyIds.length > 0)
+    ) {
+      setSimLens("FEUDS_MOVES");
+    }
+  }, [
+    activeJob?.jobId,
+    activeJob?.mode,
+    activeJob?.changeDiff?.moves.length,
+    lastAddedPartyIds.length,
+  ]);
 
   const selectedTableParties = useMemo(() => {
     if (!event || !selectedTableId || !activePlan) return [];
@@ -68,23 +91,73 @@ export default function SimulatorPage() {
 
   return (
     <div className="flex flex-col">
-      <div className="border-b border-[var(--border-subtle)] bg-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#0d2824]">
-            Late-RSVP Chaos Simulator
-          </h1>
-          <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-0.5 max-w-2xl">
-            Inject last-minute families, sudden wheelchair requests, or new
-            feuds and inspect minimal-disruption repair moves on the hall.
-          </p>
+      {/* Header + 3-Step Story Strip */}
+      <div className="border-b border-[var(--border-subtle)] bg-white px-4 sm:px-6 py-3.5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#0d2824]">
+              Late-RSVP Surprise Simulator
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-0.5 max-w-2xl">
+              Test what happens when guests turn up unexpectedly — the solver
+              fits them in without shuffling the whole room.
+            </p>
+          </div>
+          <Link
+            href={selectedTableId ? `/?table=${selectedTableId}` : "/"}
+            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[#f8f5ee] px-3 py-1.5 text-xs font-semibold text-[#0d2824] hover:bg-[#ece6da]"
+          >
+            <span>Open Main Hall</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
-        <Link
-          href={selectedTableId ? `/?table=${selectedTableId}` : "/"}
-          className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[#f8f5ee] px-3 py-1.5 text-xs font-semibold text-[#0d2824] hover:bg-[#ece6da]"
-        >
-          <span>Open Full Inspector</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+
+        {/* Crystal-clear 3-step visual flow */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <div
+            className={`rounded-lg border px-3 py-2 flex items-center gap-2 ${
+              isPatchReady
+                ? "border-[#a7e2c8] bg-[#e8f7f0] text-[#064e3b]"
+                : "border-[#efd29a] bg-[#fef5e2] text-[#704004]"
+            }`}
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>
+              <strong>Step 1:</strong> {totalGuests} Guests Seated Safely
+            </span>
+          </div>
+
+          <div
+            className={`rounded-lg border px-3 py-2 flex items-center gap-2 ${
+              isPatchReady && !lateRsvpDiff
+                ? "border-[#c27d18] bg-[#fef5e2] text-[#704004]"
+                : lateRsvpDiff
+                ? "border-[#a7e2c8] bg-[#e8f7f0] text-[#064e3b]"
+                : "border-[var(--border-subtle)] bg-[#f8f5ee] text-[var(--ink-secondary)]"
+            }`}
+          >
+            <Zap className="h-4 w-4 shrink-0 text-[#c27d18]" />
+            <span>
+              <strong>Step 2:</strong> Trigger a Surprise
+            </span>
+          </div>
+
+          <div
+            className={`rounded-lg border px-3 py-2 flex items-center gap-2 ${
+              lateRsvpDiff
+                ? "border-[#047857] bg-[#e8f7f0] text-[#064e3b]"
+                : "border-[var(--border-subtle)] bg-[#f8f5ee] text-[var(--ink-secondary)]"
+            }`}
+          >
+            <Sparkles className="h-4 w-4 shrink-0 text-[#047857]" />
+            <span>
+              <strong>Step 3:</strong>{" "}
+              {lateRsvpDiff
+                ? `${lateRsvpDiff.existingPartiesMoved} Moved · Watch Live Arrows`
+                : "See Animated Repair Arrows"}
+            </span>
+          </div>
+        </div>
       </div>
 
       {!isPatchReady || !activeJob ? (
@@ -98,7 +171,7 @@ export default function SimulatorPage() {
         </div>
       ) : (
         <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* Left: Top-View Hall Locked on Move-Diff Overlay */}
+          {/* Left: Clean Visual Hall (Thermal context before surprise, animated move arrows after!) */}
           <div className="xl:col-span-7 space-y-3">
             <BanquetFloorplan
               event={event}
@@ -107,17 +180,21 @@ export default function SimulatorPage() {
                   ? baselineAssignments
                   : activePlan?.assignments ?? {}
               }
-              lens="FEUDS_MOVES"
-              showLensToolbar={false}
+              lens={simLens}
+              onLensChange={setSimLens}
               selectedTableId={selectedTableId}
               onSelectTable={setSelectedTableId}
               changeDiff={peekBeforeChaos ? null : lateRsvpDiff}
-              highlightedMovePartyId={highlightedMovePartyId}
+              highlightedMovePartyId={
+                hoveredMovePartyId ?? highlightedMovePartyId
+              }
               addedPartyIds={
                 !peekBeforeChaos && activeJob.mode === "LATE_RSVP"
                   ? lastAddedPartyIds
                   : []
               }
+              isSolving={isPolling}
+              solvingMessage={pollingMessage}
             />
 
             {selectedTableId && (
@@ -127,7 +204,7 @@ export default function SimulatorPage() {
                     {selectedTableId}
                   </span>{" "}
                   <span className="text-[var(--ink-secondary)]">
-                    seats {selectedTableParties.length} part
+                    seats {selectedTableParties.length} famil
                     {selectedTableParties.length === 1 ? "y" : "ies"}:{" "}
                     {selectedTableParties.map((p) => p.name).join(", ") ||
                       "Empty"}
@@ -137,33 +214,70 @@ export default function SimulatorPage() {
                   href={`/?table=${encodeURIComponent(selectedTableId)}`}
                   className="font-semibold text-[#8a5105] hover:underline shrink-0"
                 >
-                  Inspect {selectedTableId} →
+                  Open {selectedTableId} Seat Diagram →
                 </Link>
               </div>
             )}
           </div>
 
-          {/* Right: 1-Click Presets + Custom Builder + Patch Audit */}
+          {/* Right: Clean Single-Focus Tabs + Repair Proof */}
           <div className="xl:col-span-5 space-y-4">
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
-              <ChaosPresetCardHeader />
-              <ChaosPresetList
-                isPolling={isPolling}
-                onSelectPreset={handlePreset}
-              />
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-white overflow-hidden">
+              <div
+                role="tablist"
+                aria-label="Surprise Mode"
+                className="grid grid-cols-2 border-b border-[var(--border-subtle)] bg-[#f8f5ee]"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inputTab === "PRESETS"}
+                  onClick={() => setInputTab("PRESETS")}
+                  className={`px-3 py-2.5 text-xs sm:text-[13px] font-semibold transition-colors ${
+                    inputTab === "PRESETS"
+                      ? "bg-white text-[#0d2824] border-b-2 border-[#0d2824]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  Quick Surprises (3)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inputTab === "CUSTOM"}
+                  onClick={() => setInputTab("CUSTOM")}
+                  className={`px-3 py-2.5 text-xs sm:text-[13px] font-semibold transition-colors ${
+                    inputTab === "CUSTOM"
+                      ? "bg-white text-[#0d2824] border-b-2 border-[#c27d18]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  Build Custom Surprise
+                </button>
+              </div>
+
+              {inputTab === "PRESETS" ? (
+                <div className="p-4 space-y-3">
+                  <ChaosPresetList
+                    isPolling={isPolling}
+                    onSelectPreset={handlePreset}
+                  />
+                </div>
+              ) : (
+                <CustomChaosBuilder
+                  borderless
+                  event={event}
+                  baseJobId={activeJob.jobId}
+                  isPolling={isPolling}
+                  onSubmitPatch={async (payload) => {
+                    setHighlightedMovePartyId(null);
+                    await runRsvpPatch(payload);
+                  }}
+                />
+              )}
             </div>
 
-            <CustomChaosBuilder
-              event={event}
-              baseJobId={activeJob.jobId}
-              isPolling={isPolling}
-              onSubmitPatch={async (payload) => {
-                setHighlightedMovePartyId(null);
-                await runRsvpPatch(payload);
-              }}
-            />
-
-            {lateRsvpDiff && (
+            {lateRsvpDiff ? (
               <LateRsvpRepairPanel
                 wrappedInCard
                 showStatGrid
@@ -176,9 +290,13 @@ export default function SimulatorPage() {
                 disruptionComparison={disruptionComparison}
                 peekBeforeChaos={peekBeforeChaos}
                 onPeekChange={setPeekBeforeChaos}
-                highlightedMovePartyId={highlightedMovePartyId}
+                highlightedMovePartyId={
+                  hoveredMovePartyId ?? highlightedMovePartyId
+                }
+                onHoverMove={setHoveredMovePartyId}
                 onSelectAddedTable={(tableId) => {
                   setPeekBeforeChaos(false);
+                  setSimLens("FEUDS_MOVES");
                   setSelectedTableId(tableId);
                 }}
                 onSelectMove={(move) => {
@@ -186,9 +304,20 @@ export default function SimulatorPage() {
                   setHighlightedMovePartyId((prev) =>
                     prev === move.partyId ? null : move.partyId
                   );
+                  setSimLens("FEUDS_MOVES");
                   setSelectedTableId(move.toTableId);
                 }}
               />
+            ) : (
+              <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[#fbf9f4] p-5 text-center space-y-1.5">
+                <p className="text-xs font-bold text-[#0d2824]">
+                  No surprise applied yet
+                </p>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  Click any surprise above — the map will switch automatically
+                  to show animated repair arrows and how few tables changed.
+                </p>
+              </div>
             )}
           </div>
         </div>

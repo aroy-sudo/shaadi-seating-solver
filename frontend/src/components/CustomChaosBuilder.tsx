@@ -19,6 +19,7 @@ interface CustomChaosBuilderProps {
   baseJobId: string;
   isPolling: boolean;
   onSubmitPatch: (payload: RsvpPatchRequest) => Promise<void>;
+  borderless?: boolean;
 }
 
 function clampBoundedInt(
@@ -126,6 +127,7 @@ export function CustomChaosBuilder({
   baseJobId,
   isPolling,
   onSubmitPatch,
+  borderless = false,
 }: CustomChaosBuilderProps) {
   const [builderTab, setBuilderTab] = useState<BuilderTab>("ADD_PARTY");
 
@@ -303,11 +305,19 @@ export function CustomChaosBuilder({
   };
 
   return (
-    <div className="rounded-xl border border-[var(--border-subtle)] bg-white p-4 space-y-3.5">
+    <div
+      className={
+        borderless
+          ? "p-4 space-y-3.5"
+          : "rounded-xl border border-[var(--border-subtle)] bg-white p-4 space-y-3.5"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-[#0d2824]">
-          Custom Chaos Builder
-        </h2>
+        {!borderless && (
+          <h2 className="text-sm font-bold text-[#0d2824]">
+            Custom Chaos Builder
+          </h2>
+        )}
         <div
           role="tablist"
           aria-label="Late-RSVP patch operation"
