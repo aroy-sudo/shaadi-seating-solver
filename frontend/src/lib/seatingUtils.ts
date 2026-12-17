@@ -52,6 +52,26 @@ export function partySeatCost(party: Party): number {
   return party.size + party.wheelchairs;
 }
 
+/** Formats plain-English party headcount without cryptic g/w/e abbreviations. */
+export function formatPartyCounts(
+  party: Pick<Party, "size" | "elders" | "wheelchairs">,
+  options: { includeElders?: boolean } = {}
+): string {
+  const { includeElders = true } = options;
+  const guestPart = `${party.size} ${party.size === 1 ? "guest" : "guests"}`;
+  const wcPart =
+    party.wheelchairs > 0
+      ? ` + ${party.wheelchairs} ${
+          party.wheelchairs === 1 ? "wheelchair" : "wheelchairs"
+        }`
+      : "";
+  const elderPart =
+    includeElders && party.elders > 0
+      ? `, ${party.elders} ${party.elders === 1 ? "elder" : "elders"}`
+      : "";
+  return `${guestPart}${wcPart}${elderPart}`;
+}
+
 export function isDraughtTable(
   table: Pick<Table, "nearDraught" | "zone">
 ): boolean {

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { nextPartyId } from "@/lib/chaosPresets";
 import type { RsvpPatchRequest, ShaadiEvent } from "@/lib/contracts";
+import { formatPartyCounts } from "@/lib/seatingUtils";
 import { GROUP_STYLES } from "@/lib/theme";
 
 type BuilderTab = "ADD_PARTY" | "UPDATE_PARTY" | "ADD_FEUD";
@@ -105,7 +106,7 @@ function PartyCountFields({
           htmlFor={`${idPrefix}-wheelchairs`}
           className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1"
         >
-          {threeColumn ? "WC Buffers" : "Wheelchair Buffers (+1 Seat Cost)"}
+          {threeColumn ? "Wheelchairs" : "Wheelchair Bays (+1 Seat Cost)"}
         </label>
         <input
           id={`${idPrefix}-wheelchairs`}
@@ -434,7 +435,7 @@ export function CustomChaosBuilder({
               >
                 {event.parties.map((p) => (
                   <option key={p.partyId} value={p.partyId}>
-                    {p.partyId} · {p.name} ({p.size}g, {p.wheelchairs}w)
+                    {p.partyId} · {p.name} ({formatPartyCounts(p, { includeElders: false })})
                   </option>
                 ))}
               </select>

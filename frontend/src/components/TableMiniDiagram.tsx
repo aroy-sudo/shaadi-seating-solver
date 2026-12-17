@@ -194,7 +194,7 @@ export function TableMiniDiagram({
           </span>
           <span className="inline-flex items-center gap-1 rounded bg-white border border-[var(--border-subtle)] px-1.5 py-0.5">
             <span className="h-2 w-3 rounded-sm bg-[#10b981]" />
-            Green = WC bay
+            Green = Wheelchair Bay
           </span>
           {openCount > 0 && (
             <span className="inline-flex items-center gap-1 rounded bg-white border border-[var(--border-subtle)] px-1.5 py-0.5">

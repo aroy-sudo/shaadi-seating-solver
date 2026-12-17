@@ -11,7 +11,11 @@ import { PrintableTableCards } from "@/components/PrintableTableCards";
 import { useShaadi } from "@/context/ShaadiProvider";
 import type { Party, Table } from "@/lib/contracts";
 import { downloadSeatingCsv } from "@/lib/seatingExport";
-import { isDraughtTable, partySeatCost } from "@/lib/seatingUtils";
+import {
+  formatPartyCounts,
+  isDraughtTable,
+  partySeatCost,
+} from "@/lib/seatingUtils";
 import { getGroupStyle } from "@/lib/theme";
 
 type QuickFilter =
@@ -264,7 +268,7 @@ export default function GuestsPage() {
                       Guests
                     </th>
                     <th scope="col" className="px-3.5 py-2.5 text-right">
-                      WC Buffers
+                      Wheelchairs
                     </th>
                     <th scope="col" className="px-3.5 py-2.5 text-right">
                       Seat Cost
@@ -371,11 +375,9 @@ export default function GuestsPage() {
                           {party.name}
                         </div>
                         <div className="font-mono text-[10px] text-[var(--ink-secondary)]">
-                          {party.partyId} · {party.size}g
-                          {party.wheelchairs > 0
-                            ? ` + ${party.wheelchairs}w`
-                            : ""}{" "}
-                          = {partySeatCost(party)} Seat Cost
+                          {party.partyId} ·{" "}
+                          {formatPartyCounts(party, { includeElders: false })} ={" "}
+                          {partySeatCost(party)} Seat Cost
                         </div>
                       </div>
                       <span

@@ -15,7 +15,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type { ChangeDiff, ShaadiEvent } from "@/lib/contracts";
-import { buildTableSummaries } from "@/lib/seatingUtils";
+import { buildTableSummaries, formatPartyCounts } from "@/lib/seatingUtils";
 import { ZONE_STYLES } from "@/lib/theme";
 import { FloorplanOverlayLayer } from "./floorplan/FloorplanOverlayLayer";
 import { FloorplanTableNode } from "./floorplan/FloorplanTableNode";
@@ -449,9 +449,7 @@ export function BanquetFloorplan({
               <ul className="space-y-0.5 text-xs text-[#d6e4e0]">
                 {tooltipSummary.parties.map((p) => (
                   <li key={p.partyId} className="truncate">
-                    • {p.name} ({p.size}g
-                    {p.wheelchairs > 0 ? ` +${p.wheelchairs}w` : ""}
-                    {p.elders > 0 ? `, ${p.elders}e` : ""})
+                    • {p.name} ({formatPartyCounts(p)})
                   </li>
                 ))}
               </ul>

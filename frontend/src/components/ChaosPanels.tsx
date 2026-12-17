@@ -11,7 +11,7 @@ import type {
   SeatingJob,
   ShaadiEvent,
 } from "@/lib/contracts";
-import type { DisruptionComparison } from "@/lib/seatingUtils";
+import { formatPartyCounts, type DisruptionComparison } from "@/lib/seatingUtils";
 
 interface UnseatedSolvePromptProps {
   totalGuests: number;
@@ -248,7 +248,7 @@ export function LateRsvpRepairPanel({
                 }}
                 className="tactile-btn flex-1 min-w-0 text-left font-bold text-[#064e3b] hover:underline"
               >
-                +NEW · {party.name} ({party.size}g){" "}
+                +NEW · {party.name} ({formatPartyCounts(party, { includeElders: false })}){" "}
                 {tableId ? `→ ${tableId}` : ""}
               </button>
               {tableId && onInspectAddedTable && (
@@ -350,7 +350,7 @@ export function LateRsvpRepairPanel({
                   <span className="truncate">
                     {move.partyName}{" "}
                     <span className="font-mono text-[10px] text-[var(--ink-secondary)]">
-                      ({move.size}g)
+                      ({move.size} {move.size === 1 ? "guest" : "guests"})
                     </span>
                   </span>
                   <span className="font-mono tabular-nums text-[11px] shrink-0 text-[#047857]">

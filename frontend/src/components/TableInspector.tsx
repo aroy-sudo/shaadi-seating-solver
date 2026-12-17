@@ -23,6 +23,7 @@ import {
   buildTableSummaries,
   buildWhyThisTableReasons,
   canPinPartyToTable,
+  formatPartyCounts,
   partySeatCost,
   type TableOccupancySummary,
 } from "@/lib/seatingUtils";
@@ -364,8 +365,7 @@ export function TableInspector({
                       {partySeatCost(party)} Seat Cost
                     </div>
                     <div className="text-[11px] text-[var(--ink-secondary)]">
-                      {party.size}g
-                      {party.wheelchairs > 0 ? ` + ${party.wheelchairs}w` : ""}
+                      {formatPartyCounts(party, { includeElders: false })}
                     </div>
                   </div>
                 </div>
