@@ -15,10 +15,7 @@ import {
 import type { ChangeDiff, ShaadiEvent } from "@/lib/contracts";
 import { buildTableSummaries, GROUP_STYLES } from "@/lib/theme";
 import { FloorplanTableNode } from "./floorplan/FloorplanTableNode";
-import {
-  buildFeudArcs,
-  type FloorplanLens,
-} from "./floorplan/floorplanTypes";
+import { buildFeudArcs, type FloorplanLens } from "./floorplan/floorplanTypes";
 import { FloorplanVenueLayer } from "./floorplan/FloorplanVenueLayer";
 
 export type { FloorplanLens };
@@ -33,6 +30,7 @@ interface BanquetFloorplanProps {
   changeDiff?: ChangeDiff | null;
   highlightedMovePartyId?: string | null;
   addedPartyIds?: string[];
+  spotlightTableIds?: Set<string> | null;
   showLensToolbar?: boolean;
 }
 
@@ -57,6 +55,7 @@ export function BanquetFloorplan({
   changeDiff,
   highlightedMovePartyId,
   addedPartyIds = [],
+  spotlightTableIds = null,
   showLensToolbar = true,
 }: BanquetFloorplanProps) {
   const [zoom, setZoom] = useState<number>(1);
@@ -140,14 +139,16 @@ export function BanquetFloorplan({
     tooltipSummary && tooltipSummary.table.y > 470 && tooltipSummary.table.x < 560
   );
 
+  const hasSpotlight = Boolean(spotlightTableIds && spotlightTableIds.size > 0);
+
   return (
     <div
       role="region"
       aria-label="Banquet Hall 2D Seating Floorplan"
-      className="rounded-2xl border border-stone-200 bg-white shadow-sm overflow-hidden flex flex-col"
+      className="rounded-2xl border border-[var(--border-subtle)] bg-white overflow-hidden flex flex-col"
     >
       {/* Toolbar */}
-      <div className="border-b border-stone-200/80 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-stone-50/70">
+      <div className="border-b border-[var(--border-subtle)] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 bg-stone-50/70">
         {showLensToolbar && onLensChange ? (
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
             {LENS_OPTIONS.map((opt) => {
@@ -159,7 +160,7 @@ export function BanquetFloorplan({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onLensChange(opt.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  className={`tactile-btn inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium ${
                     active
                       ? "bg-amber-600 text-white shadow-sm"
                       : "bg-white text-stone-700 border border-stone-200 hover:bg-stone-100"
@@ -183,19 +184,19 @@ export function BanquetFloorplan({
           <button
             type="button"
             onClick={() => applyZoom(-0.25)}
-            className="rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
+            className="tactile-btn rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
             aria-label="Zoom out floorplan"
             title="Zoom out"
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </button>
-          <span className="font-mono text-[11px] text-stone-600 w-10 text-center">
+          <span className="font-mono tabular-nums text-[11px] text-stone-600 w-10 text-center">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             onClick={() => applyZoom(0.25)}
-            className="rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
+            className="tactile-btn rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
             aria-label="Zoom in floorplan"
             title="Zoom in"
           >
@@ -207,7 +208,7 @@ export function BanquetFloorplan({
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
-            className="rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
+            className="tactile-btn rounded-lg border border-stone-200 bg-white p-1.5 text-stone-600 hover:bg-stone-100"
             aria-label="Reset zoom to fit hall"
             title="Fit entire hall"
           >
@@ -269,29 +270,35 @@ export function BanquetFloorplan({
             feudArcs={feudArcs}
             changeDiff={changeDiff}
             highlightedMovePartyId={highlightedMovePartyId}
+            focusTableId={activeFocusTableId}
             tablesById={tablesById}
           />
 
-          {event.tables.map((table) => (
-            <FloorplanTableNode
-              key={table.tableId}
-              table={table}
-              summary={summaries.get(table.tableId)}
-              lens={lens}
-              isSelected={selectedTableId === table.tableId}
-              isHovered={hoveredTableId === table.tableId}
-              isFocused={focusedTableId === table.tableId}
-              isMovedTo={moveToIds.has(table.tableId)}
-              isMovedFrom={moveFromIds.has(table.tableId)}
-              hasNewParty={addedTableIds.has(table.tableId)}
-              onSelect={(tid) => {
-                if (didPanRef.current) return;
-                onSelectTable(tid);
-              }}
-              onHoverChange={setHoveredTableId}
-              onFocusChange={setFocusedTableId}
-            />
-          ))}
+          {event.tables.map((table) => {
+            const isMatch = spotlightTableIds?.has(table.tableId) ?? false;
+            return (
+              <FloorplanTableNode
+                key={table.tableId}
+                table={table}
+                summary={summaries.get(table.tableId)}
+                lens={lens}
+                isSelected={selectedTableId === table.tableId}
+                isHovered={hoveredTableId === table.tableId}
+                isFocused={focusedTableId === table.tableId}
+                isMovedTo={moveToIds.has(table.tableId)}
+                isMovedFrom={moveFromIds.has(table.tableId)}
+                hasNewParty={addedTableIds.has(table.tableId)}
+                isDimmed={hasSpotlight && !isMatch}
+                isSpotlighted={hasSpotlight && isMatch}
+                onSelect={(tid) => {
+                  if (didPanRef.current) return;
+                  onSelectTable(tid);
+                }}
+                onHoverChange={setHoveredTableId}
+                onFocusChange={setFocusedTableId}
+              />
+            );
+          })}
         </svg>
 
         {/* Dynamic Corner-Avoiding Tooltip */}
@@ -305,7 +312,7 @@ export function BanquetFloorplan({
               <span className="font-bold text-stone-900">
                 {tooltipSummary.table.label} ({tooltipSummary.table.tableId})
               </span>
-              <span className="font-mono text-[11px] font-semibold text-stone-700">
+              <span className="font-mono tabular-nums text-[11px] font-semibold text-stone-700">
                 {tooltipSummary.seatsUsed}/{tooltipSummary.table.capacity} Seat Cost
               </span>
             </div>
@@ -337,7 +344,7 @@ export function BanquetFloorplan({
       </div>
 
       {/* Lens-Aware Legend Footer */}
-      <div className="border-t border-stone-200/80 px-3 sm:px-4 py-2 bg-stone-50/70 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-stone-600">
+      <div className="border-t border-[var(--border-subtle)] px-3 sm:px-4 py-2 bg-stone-50/70 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-stone-600">
         {lens === "GROUPS" ? (
           Object.entries(GROUP_STYLES).map(([key, style]) => (
             <span key={key} className="inline-flex items-center gap-1.5">

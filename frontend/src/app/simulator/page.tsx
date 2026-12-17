@@ -57,6 +57,13 @@ export default function SimulatorPage() {
     );
   }, [event, activeJob, baselineAssignments, addedIdSet]);
 
+  const selectedTableParties = useMemo(() => {
+    if (!event || !selectedTableId || !activePlan) return [];
+    return event.parties.filter(
+      (p) => activePlan.assignments[p.partyId] === selectedTableId
+    );
+  }, [event, selectedTableId, activePlan]);
+
   if (!event) return null;
 
   const isPatchReady = Boolean(activeJob && activeJob.status === "SUCCEEDED");
@@ -78,7 +85,7 @@ export default function SimulatorPage() {
           <h1 className="text-lg sm:text-xl font-bold text-stone-900">
             Late-RSVP Chaos Simulator
           </h1>
-          <p className="text-xs sm:text-sm text-stone-600">
+          <p className="text-xs sm:text-sm text-stone-600 max-w-2xl">
             Inject last-minute guests, sudden wheelchair needs, or newly
             discovered family feuds and watch AWS Step Functions repair seating
             with minimal hall disruption.
@@ -86,7 +93,7 @@ export default function SimulatorPage() {
         </div>
         <Link
           href={selectedTableId ? `/?table=${selectedTableId}` : "/"}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+          className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-50"
         >
           <span>Open Full Inspector</span>
           <ArrowRight className="h-3.5 w-3.5" />
@@ -96,7 +103,7 @@ export default function SimulatorPage() {
       {isPatchReady && activeJob && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Left: Live Floorplan locked on Move-Diff Overlay */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-3">
             <BanquetFloorplan
               event={event}
               assignments={activePlan?.assignments ?? {}}
@@ -110,11 +117,33 @@ export default function SimulatorPage() {
                 activeJob.mode === "LATE_RSVP" ? lastAddedPartyIds : []
               }
             />
+
+            {selectedTableId && (
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-bold text-stone-900">
+                    {selectedTableId}
+                  </span>{" "}
+                  <span className="text-stone-600">
+                    currently seats {selectedTableParties.length} part
+                    {selectedTableParties.length === 1 ? "y" : "ies"}:{" "}
+                    {selectedTableParties.map((p) => p.name).join(", ") ||
+                      "Empty"}
+                  </span>
+                </div>
+                <Link
+                  href={`/?table=${encodeURIComponent(selectedTableId)}`}
+                  className="font-semibold text-amber-700 hover:underline shrink-0"
+                >
+                  Inspect {selectedTableId} →
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Right: Disaster Presets + Custom Builder + Patch Audit */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm space-y-3">
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
               <div className="flex items-center gap-2">
                 <Zap className="h-4 w-4 text-amber-600" />
                 <h2 className="text-sm font-bold text-stone-900">
@@ -129,7 +158,7 @@ export default function SimulatorPage() {
                     type="button"
                     disabled={isPolling}
                     onClick={() => void handlePreset(preset.id)}
-                    className="w-full text-left rounded-xl border border-stone-200 bg-stone-50/70 p-3 hover:border-amber-400 hover:bg-amber-50/60 transition-colors disabled:opacity-50"
+                    className="tactile-btn w-full text-left rounded-xl border border-stone-200 bg-stone-50/70 p-3 hover:border-amber-400 hover:bg-amber-50/60 disabled:opacity-50"
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="text-xs font-bold text-stone-900">
@@ -158,7 +187,7 @@ export default function SimulatorPage() {
             />
 
             {lateRsvpDiff && (
-              <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm space-y-3">
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-bold text-stone-900">
                     Late-RSVP Patch &amp; Escalation Audit
@@ -176,16 +205,16 @@ export default function SimulatorPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
                   <div className="rounded-xl bg-stone-50 p-2 border border-stone-200/70">
-                    <div className="text-[10px] text-stone-500">New Seated</div>
+                    <div className="text-[10px] text-stone-500">New seated</div>
                     <div className="font-mono font-bold text-emerald-700">
                       +{lateRsvpDiff.newGuestsSeated}
                     </div>
                   </div>
                   <div className="rounded-xl bg-stone-50 p-2 border border-stone-200/70">
                     <div className="text-[10px] text-stone-500">
-                      Parties Moved
+                      Parties moved
                     </div>
                     <div className="font-mono font-bold text-stone-900">
                       {lateRsvpDiff.existingPartiesMoved}
@@ -193,7 +222,7 @@ export default function SimulatorPage() {
                   </div>
                   <div className="rounded-xl bg-stone-50 p-2 border border-stone-200/70">
                     <div className="text-[10px] text-stone-500">
-                      Guests Moved
+                      Guests moved
                     </div>
                     <div className="font-mono font-bold text-stone-900">
                       {lateRsvpDiff.existingGuestsMoved}
@@ -202,10 +231,10 @@ export default function SimulatorPage() {
                 </div>
 
                 {disruptionComparison && (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs text-emerald-950 flex items-start gap-2">
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs text-emerald-950 flex items-start gap-2 tabular-nums">
                     <Flame className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
                     <p>
-                      <strong>Minimal Disruption Proof:</strong> Smart patch
+                      <strong>Minimal disruption proof:</strong> Smart patch
                       moved{" "}
                       <strong>{disruptionComparison.patchPartiesMoved}</strong>{" "}
                       existing part
@@ -221,10 +250,10 @@ export default function SimulatorPage() {
                   </div>
                 )}
 
-                <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                <div className="space-y-1.5 max-h-60 overflow-y-auto overscroll-contain">
                   {lateRsvpDiff.moves.length === 0 ? (
                     <p className="text-xs text-stone-500">
-                      Zero existing parties displaced!
+                      Zero existing parties displaced.
                     </p>
                   ) : (
                     lateRsvpDiff.moves.map((move) => {
@@ -239,7 +268,7 @@ export default function SimulatorPage() {
                             );
                             setSelectedTableId(move.toTableId);
                           }}
-                          className={`w-full text-left rounded-xl border px-3 py-2 text-xs transition-colors ${
+                          className={`tactile-btn w-full text-left rounded-xl border px-3 py-2 text-xs ${
                             active
                               ? "border-amber-400 bg-amber-50"
                               : "border-stone-200 bg-stone-50/60 hover:bg-stone-100"
@@ -252,7 +281,7 @@ export default function SimulatorPage() {
                                 ({move.size}g)
                               </span>
                             </span>
-                            <span className="font-mono text-[11px] shrink-0 text-emerald-700">
+                            <span className="font-mono tabular-nums text-[11px] shrink-0 text-emerald-700">
                               {move.fromTableId} → {move.toTableId}
                             </span>
                           </div>

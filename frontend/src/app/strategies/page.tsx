@@ -20,6 +20,13 @@ import {
 import { useShaadi } from "@/context/ShaadiProvider";
 import { STRATEGY_META } from "@/lib/theme";
 
+const WEIGHT_PRESETS = [
+  { label: "Elder Warmth (75/20/5)", w: 75, f: 20, v: 5 },
+  { label: "Balanced (40/40/20)", w: 40, f: 40, v: 20 },
+  { label: "Family Clusters (20/75/5)", w: 20, f: 75, v: 5 },
+  { label: "VIP Front Row (25/25/50)", w: 25, f: 25, v: 50 },
+];
+
 export default function StrategiesPage() {
   const {
     event,
@@ -41,10 +48,10 @@ export default function StrategiesPage() {
 
   if (!event) return null;
 
+  const totalGuests = event.parties.reduce((s, p) => s + p.size, 0);
   const candidates = activeJob ? Object.values(activeJob.candidates) : [];
   const rawTotal = warmthWeight + familyWeight + vipWeight;
 
-  // Compute exact normalized weights without zeroing positive small weights
   const normWarmth =
     rawTotal > 0 ? Number((warmthWeight / rawTotal).toFixed(3)) : 0;
   const normFamily =
@@ -52,8 +59,10 @@ export default function StrategiesPage() {
   const normVip =
     rawTotal > 0 ? Number((vipWeight / rawTotal).toFixed(3)) : 0;
 
-  const pctWarmth = rawTotal > 0 ? Math.round((warmthWeight / rawTotal) * 100) : 0;
-  const pctFamily = rawTotal > 0 ? Math.round((familyWeight / rawTotal) * 100) : 0;
+  const pctWarmth =
+    rawTotal > 0 ? Math.round((warmthWeight / rawTotal) * 100) : 0;
+  const pctFamily =
+    rawTotal > 0 ? Math.round((familyWeight / rawTotal) * 100) : 0;
   const pctVip = rawTotal > 0 ? Math.max(0, 100 - pctWarmth - pctFamily) : 0;
 
   const handleSolveWithWeights = async (e: React.FormEvent) => {
@@ -67,7 +76,9 @@ export default function StrategiesPage() {
   };
 
   const gridColsClass =
-    candidates.length === 2 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1 md:grid-cols-3";
+    candidates.length === 2
+      ? "grid-cols-1 md:grid-cols-2"
+      : "grid-cols-1 md:grid-cols-3";
 
   return (
     <div className="space-y-5">
@@ -76,7 +87,7 @@ export default function StrategiesPage() {
           <h1 className="text-lg sm:text-xl font-bold text-stone-900">
             Strategy Lab &amp; AWS Step Functions Telemetry
           </h1>
-          <p className="text-xs sm:text-sm text-stone-600">
+          <p className="text-xs sm:text-sm text-stone-600 max-w-2xl">
             Compare competing multi-strategy OR-Tools candidate plans, tune
             custom priority weights, and inspect AWS Step Functions pipeline
             timings.
@@ -85,7 +96,7 @@ export default function StrategiesPage() {
         {selectedTableId && (
           <Link
             href={`/?table=${encodeURIComponent(selectedTableId)}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-50"
           >
             <span>Inspect {selectedTableId} on Hall</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -125,10 +136,10 @@ export default function StrategiesPage() {
             return (
               <div
                 key={plan.strategy}
-                className={`rounded-2xl border bg-white p-4 shadow-sm flex flex-col justify-between gap-4 transition-all ${
+                className={`rounded-2xl border bg-white p-4 flex flex-col justify-between gap-4 transition-colors ${
                   isSelected
                     ? "border-stone-900 ring-2 ring-stone-900/10"
-                    : "border-stone-200"
+                    : "border-[var(--border-subtle)]"
                 }`}
               >
                 <div className="space-y-3">
@@ -145,16 +156,14 @@ export default function StrategiesPage() {
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-[10px] uppercase text-stone-500">
-                        Score
-                      </div>
-                      <div className="font-mono text-xl font-bold text-stone-900">
+                      <div className="text-[11px] text-stone-500">Score</div>
+                      <div className="font-mono tabular-nums text-xl font-bold text-stone-900">
                         {plan.score}
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2 tabular-nums">
                     {rows.map((row) => (
                       <div key={row.label} className="space-y-1">
                         <div className="flex justify-between text-[11px]">
@@ -165,7 +174,7 @@ export default function StrategiesPage() {
                         </div>
                         <div className="h-1.5 w-full rounded-full bg-stone-100 overflow-hidden">
                           <div
-                            className={`h-full rounded-full ${row.bar}`}
+                            className={`h-full rounded-full transition-all duration-200 ${row.bar}`}
                             style={{ width: `${Math.min(100, row.val)}%` }}
                           />
                         </div>
@@ -178,7 +187,7 @@ export default function StrategiesPage() {
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedStrategy(plan.strategy)}
-                  className={`w-full rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                  className={`tactile-btn w-full rounded-xl px-3 py-2 text-xs font-semibold ${
                     isSelected
                       ? "bg-stone-900 text-white"
                       : "border border-stone-200 bg-stone-50 text-stone-800 hover:bg-stone-100"
@@ -191,7 +200,7 @@ export default function StrategiesPage() {
           })}
         </div>
       ) : (
-        <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-xs text-stone-500">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-6 text-center text-xs text-stone-500">
           No candidate plans yet. Tune custom weights below or click{" "}
           <strong>Run Initial Solve</strong> above to generate multi-strategy
           plans.
@@ -203,7 +212,7 @@ export default function StrategiesPage() {
         <div className="lg:col-span-5 space-y-4">
           <form
             onSubmit={handleSolveWithWeights}
-            className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm space-y-3"
+            className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 space-y-3"
           >
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="h-4 w-4 text-amber-600" />
@@ -212,11 +221,28 @@ export default function StrategiesPage() {
               </h2>
             </div>
             <p className="text-xs text-stone-600">
-              Tune relative soft-goal priorities for the Balanced Harmony plan
-              and launch a fresh Step Functions solve job.
+              Pick a preset or drag sliders to prioritize soft goals and launch
+              a fresh Step Functions solve job.
             </p>
 
-            <div className="space-y-3 text-xs">
+            <div className="flex flex-wrap gap-1.5">
+              {WEIGHT_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    setWarmthWeight(preset.w);
+                    setFamilyWeight(preset.f);
+                    setVipWeight(preset.v);
+                  }}
+                  className="tactile-btn rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-amber-50 hover:border-amber-300"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-3 text-xs tabular-nums">
               <div>
                 <div className="flex justify-between mb-1">
                   <label
@@ -296,7 +322,7 @@ export default function StrategiesPage() {
             <button
               type="submit"
               disabled={isPolling || rawTotal === 0}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              className="tactile-btn w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
             >
               {isPolling ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -308,7 +334,7 @@ export default function StrategiesPage() {
           </form>
 
           {/* AWS Step Functions Claim-Check Pipeline Visualizer */}
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm space-y-3">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
             <div className="flex items-center gap-2">
               <Workflow className="h-4 w-4 text-amber-600" />
               <h2 className="text-sm font-bold text-stone-900">
@@ -316,7 +342,7 @@ export default function StrategiesPage() {
               </h2>
             </div>
 
-            <div className="space-y-2 text-xs">
+            <div className="divide-y divide-stone-100 rounded-xl border border-stone-200 overflow-hidden text-xs tabular-nums">
               {[
                 {
                   name: "1. API Gateway → Claim-Check Start",
@@ -326,7 +352,7 @@ export default function StrategiesPage() {
                 },
                 {
                   name: "2. Validate Lambda (Python 3.12)",
-                  sub: "Loads 400-guest payload from DynamoDB ShaadiEvents",
+                  sub: `Loads ${totalGuests}-guest payload from DynamoDB ShaadiEvents`,
                   ms: activeJob?.timingsMs.validate,
                   icon: CheckCircle2,
                 },
@@ -353,7 +379,7 @@ export default function StrategiesPage() {
                 return (
                   <div
                     key={step.name}
-                    className="rounded-xl border border-stone-200/80 bg-stone-50/70 px-3 py-2 flex items-center justify-between gap-2"
+                    className="bg-white px-3 py-2.5 flex items-center justify-between gap-2"
                   >
                     <div className="flex items-start gap-2 min-w-0">
                       <Icon className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
@@ -378,10 +404,10 @@ export default function StrategiesPage() {
 
             {activeJob && activeJob.explanations.length > 0 && (
               <div className="pt-2 border-t border-stone-200/80 space-y-1">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-                  Job Explanations
+                <div className="text-xs font-semibold text-stone-700">
+                  Job explanations
                 </div>
-                <ul className="space-y-1 text-xs text-stone-700">
+                <ul className="space-y-1 text-xs text-stone-600 leading-relaxed">
                   {activeJob.explanations.map((line, i) => (
                     <li key={i}>• {line}</li>
                   ))}

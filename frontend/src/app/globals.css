@@ -1,24 +1,90 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f8f5f0;
+  --bg-canvas: #faf7f2;
   --surface: #ffffff;
-  --surface-muted: #f2ede4;
+  --surface-muted: #f3eee6;
+  --border-subtle: #e6dfd5;
   --ink-primary: #1a1816;
-  --ink-secondary: #5c544b;
+  --ink-secondary: #574f46;
   --accent-saffron: #d97706;
   --accent-crimson: #b91c1c;
   --accent-emerald: #047857;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 body {
   background: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #fde68a;
+  color: #1a1816;
 }
 
 .font-mono {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.tactile-btn {
+  transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@keyframes popoverEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.popover-enter {
+  transform-origin: top right;
+  animation: popoverEnter 170ms var(--ease-out) forwards;
+}
+
+@keyframes ringPulse {
+  0%, 100% {
+    opacity: 0.85;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(1.12);
+  }
+}
+
+.svg-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ringPulse 2s var(--ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tactile-btn,
+  .popover-enter,
+  .svg-pulse-ring {
+    animation: none !important;
+    transition: none !important;
+  }
+  .tactile-btn:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -47,4 +113,14 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(120, 113, 108, 0.45);
+}
+
+@media print {
+  header,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+  }
 }

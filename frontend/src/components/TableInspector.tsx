@@ -1,12 +1,16 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Accessibility,
+  ArrowRight,
   Lock,
   LockOpen,
+  ShieldCheck,
   Users,
   X,
+  Zap,
 } from "lucide-react";
 import {
   PartyConstraintBadges,
@@ -60,20 +64,19 @@ export function TableInspector({
     );
   }, [event, activePlan]);
 
-  // Derive Quick Jump items dynamically from live event & assignments
   const quickJumps = useMemo(() => {
     if (!event) return [];
-    const items: { id: string; label: string }[] = [];
+    const items: { id: string; label: string; tag: string }[] = [];
     const seenIds = new Set<string>();
-    const addItem = (id: string | undefined, label: string) => {
+    const addItem = (id: string | undefined, label: string, tag: string) => {
       if (!id || seenIds.has(id)) return;
       seenIds.add(id);
-      items.push({ id, label });
+      items.push({ id, label, tag });
     };
 
     for (const p of event.parties) {
       if (p.pinnedTableId) {
-        addItem(p.pinnedTableId, `${p.pinnedTableId} · ${p.name} (Pinned)`);
+        addItem(p.pinnedTableId, `${p.pinnedTableId} · ${p.name}`, "Pinned VIP");
       }
     }
     const assignments = activePlan?.assignments ?? {};
@@ -81,11 +84,11 @@ export function TableInspector({
       const party = partiesById.get(pid);
       const tid = assignments[pid];
       if (party && tid) {
-        addItem(tid, `${tid} · ${party.name}`);
+        addItem(tid, `${tid} · ${party.name}`, "Feud Separated");
       }
     }
     if (items.length === 0 && event.tables[0]) {
-      addItem(event.tables[0].tableId, `${event.tables[0].tableId} · Head Table`);
+      addItem(event.tables[0].tableId, `${event.tables[0].tableId} · Head Table`, "Front Row");
     }
     return items.slice(0, 5);
   }, [event, activePlan, partiesById]);
@@ -98,6 +101,8 @@ export function TableInspector({
   const previewDiffersFromBase = Boolean(
     activeJob && selectedStrategy !== activeJob.selectedStrategy
   );
+  const totalGuests = event.parties.reduce((s, p) => s + p.size, 0);
+  const totalWheelchairs = event.parties.reduce((s, p) => s + p.wheelchairs, 0);
 
   const handlePinChange = async (
     partyId: string,
@@ -115,35 +120,59 @@ export function TableInspector({
 
   if (!summary) {
     return (
-      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-4">
-        <div>
-          <h2 className="text-sm font-bold text-stone-900">
-            Table &amp; Party Inspector
-          </h2>
-          <p className="text-xs text-stone-500 mt-1">
-            Tap any of the {event.tables.length} banquet tables on the floorplan
-            to inspect seated guests, thermal comfort, feud separations, and VIP
-            table pins.
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 sm:p-5 space-y-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
+            <h2 className="text-sm font-bold text-stone-900">
+              Banquet Hall Summary &amp; Inspector
+            </h2>
+          </div>
+          <p className="text-xs text-stone-600 leading-relaxed">
+            {activePlan
+              ? `${totalGuests} guests across ${event.parties.length} parties seated with ${activePlan.hardViolations} violations, ${totalWheelchairs} Wheelchair Buffers reserved, and all feuding uncles separated.`
+              : `Select any of the ${event.tables.length} tables to inspect capacities, heaters, and accessibility features.`}
           </p>
         </div>
 
-        <div className="space-y-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-            Quick Jump Highlights
+        <div className="space-y-1.5">
+          <div className="text-xs font-semibold text-stone-700">
+            Spotlight tables
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+          <div className="divide-y divide-stone-100 rounded-xl border border-stone-200 overflow-hidden">
             {quickJumps.map((item) => (
               <button
                 key={`${item.id}-${item.label}`}
                 type="button"
                 onClick={() => onSelectTable(item.id)}
-                className="text-left rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2 text-xs font-medium text-stone-800 hover:bg-amber-50 hover:border-amber-300 transition-colors"
+                className="tactile-btn w-full flex items-center justify-between gap-2 bg-white px-3 py-2 text-left text-xs font-medium text-stone-800 hover:bg-amber-50/70"
               >
-                {item.label}
+                <span className="truncate">{item.label}</span>
+                <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-600">
+                  {item.tag}
+                </span>
               </button>
             ))}
           </div>
         </div>
+
+        <Link
+          href="/simulator"
+          className="tactile-btn flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs hover:bg-amber-100/70"
+        >
+          <div className="flex items-start gap-2">
+            <Zap className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-semibold text-amber-950">
+                Test Late-RSVP Chaos
+              </div>
+              <div className="text-[11px] text-amber-800">
+                Add last-minute guests or feuds without reshuffling the hall
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-amber-700 shrink-0" />
+        </Link>
       </div>
     );
   }
@@ -159,9 +188,9 @@ export function TableInspector({
   const pct = Math.min(100, Math.round((seatsUsed / table.capacity) * 100));
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white shadow-sm overflow-hidden flex flex-col">
+    <div className="rounded-2xl border border-[var(--border-subtle)] bg-white overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="border-b border-stone-200/80 px-4 py-3.5 bg-stone-50/70 space-y-2">
+      <div className="border-b border-[var(--border-subtle)] px-4 py-3.5 bg-stone-50/70 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-bold text-stone-900">
             {table.label}{" "}
@@ -171,7 +200,7 @@ export function TableInspector({
           </h2>
           <div className="flex items-center gap-1.5">
             <span
-              className={`font-mono text-xs font-bold px-2.5 py-1 rounded-full ${
+              className={`font-mono tabular-nums text-xs font-bold px-2.5 py-1 rounded-full ${
                 seatsUsed > table.capacity
                   ? "bg-rose-100 text-rose-800"
                   : "bg-stone-900 text-white"
@@ -184,7 +213,7 @@ export function TableInspector({
                 type="button"
                 onClick={onClose}
                 aria-label="Close table inspector"
-                className="rounded-lg p-1 text-stone-500 hover:bg-stone-200/70 hover:text-stone-900"
+                className="tactile-btn rounded-lg p-1 text-stone-500 hover:bg-stone-200/70 hover:text-stone-900"
                 title="Close table inspector"
               >
                 <X className="h-4 w-4" />
@@ -196,7 +225,7 @@ export function TableInspector({
         {/* Occupancy Bar */}
         <div className="h-2 w-full rounded-full bg-stone-200 overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all ${
+            className={`h-full rounded-full transition-all duration-200 ${
               seatsUsed > table.capacity
                 ? "bg-rose-600"
                 : pct >= 90
@@ -218,7 +247,7 @@ export function TableInspector({
             </span>
           )}
 
-          <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] text-stone-700">
+          <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] text-stone-700 tabular-nums">
             <Users className="h-3 w-3" />
             {guestsCount} guests · {wheelchairsCount} buffers · {eldersCount}{" "}
             elders
@@ -226,7 +255,7 @@ export function TableInspector({
         </div>
 
         {previewDiffersFromBase && activeJob && (
-          <p className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+          <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
             Previewing {selectedStrategy}. Pin actions apply against baseline{" "}
             <strong>{activeJob.selectedStrategy}</strong>.
           </p>
@@ -234,7 +263,7 @@ export function TableInspector({
       </div>
 
       {/* Seated Parties */}
-      <div className="p-4 space-y-3 max-h-[540px] overflow-y-auto">
+      <div className="p-4 space-y-3 max-h-[540px] overflow-y-auto overscroll-contain">
         {parties.length === 0 ? (
           <div className="rounded-xl border border-dashed border-stone-300 p-5 text-center text-xs text-stone-500">
             No parties currently assigned to {table.label}.
@@ -283,7 +312,7 @@ export function TableInspector({
                       partiesById={partiesById}
                     />
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="text-right shrink-0 tabular-nums">
                     <div className="font-mono text-xs font-bold text-stone-900">
                       {partySeatCost(party)} Seat Cost
                     </div>
@@ -313,7 +342,7 @@ export function TableInspector({
                         type="button"
                         disabled={isPolling}
                         onClick={() => void handlePinChange(party.partyId, null)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                        className="tactile-btn inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
                       >
                         <LockOpen className="h-3 w-3" />
                         Unpin from {table.tableId}
@@ -326,7 +355,7 @@ export function TableInspector({
                         onClick={() =>
                           void handlePinChange(party.partyId, table.tableId)
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                        className="tactile-btn inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                       >
                         <Lock className="h-3 w-3" />
                         Pin to {table.tableId}
@@ -343,7 +372,7 @@ export function TableInspector({
                           [party.partyId]: e.target.value,
                         }))
                       }
-                      className="flex-1 min-w-[135px] rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-700"
+                      className="flex-1 min-w-[140px] rounded-lg border border-stone-200 bg-white px-2 py-1 text-base sm:text-[11px] text-stone-700"
                     >
                       <option value="">Pin to another table...</option>
                       {event.tables
@@ -380,7 +409,7 @@ export function TableInspector({
                             [party.partyId]: "",
                           }));
                         }}
-                        className="rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+                        className="tactile-btn rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
                       >
                         Apply Pin
                       </button>

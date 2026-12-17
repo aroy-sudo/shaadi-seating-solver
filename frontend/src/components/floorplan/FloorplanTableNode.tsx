@@ -15,6 +15,8 @@ interface FloorplanTableNodeProps {
   isMovedTo: boolean;
   isMovedFrom: boolean;
   hasNewParty: boolean;
+  isDimmed: boolean;
+  isSpotlighted: boolean;
   onSelect: (tableId: string) => void;
   onHoverChange: (tableId: string | null) => void;
   onFocusChange: (tableId: string | null) => void;
@@ -30,6 +32,8 @@ export function FloorplanTableNode({
   isMovedTo,
   isMovedFrom,
   hasNewParty,
+  isDimmed,
+  isSpotlighted,
   onSelect,
   onHoverChange,
   onFocusChange,
@@ -74,12 +78,13 @@ export function FloorplanTableNode({
   return (
     <g
       transform={`translate(${table.x}, ${table.y})`}
+      opacity={isDimmed ? 0.24 : 1}
       onClick={() => onSelect(table.tableId)}
       onMouseEnter={() => onHoverChange(table.tableId)}
       onMouseLeave={() => onHoverChange(null)}
       onFocus={() => onFocusChange(table.tableId)}
       onBlur={() => onFocusChange(null)}
-      className="cursor-pointer outline-none"
+      className="cursor-pointer outline-none transition-opacity duration-150"
       role="button"
       tabIndex={0}
       aria-pressed={isSelected}
@@ -91,30 +96,29 @@ export function FloorplanTableNode({
         }
       }}
     >
-      {/* Pulse Ring on Moved-To or Newly Seated Table */}
+      {/* CSS-controlled Pulse Ring (automatically disabled under prefers-reduced-motion) */}
       {lens === "FEUDS_MOVES" && (isMovedTo || hasNewParty) && (
         <circle
           cx="0"
           cy="0"
-          r="42"
+          r="43"
           fill="none"
           stroke="#047857"
           strokeWidth="2"
-          opacity="0.5"
-        >
-          <animate
-            attributeName="r"
-            values="36;48;36"
-            dur="1.8s"
-            repeatCount="indefinite"
-          />
-          <animate
-            attributeName="opacity"
-            values="0.85;0.1;0.85"
-            dur="1.8s"
-            repeatCount="indefinite"
-          />
-        </circle>
+          className="svg-pulse-ring"
+        />
+      )}
+
+      {/* Spotlight Halo */}
+      {isSpotlighted && (
+        <circle
+          cx="0"
+          cy="0"
+          r="45"
+          fill="none"
+          stroke="#d97706"
+          strokeWidth="2.5"
+        />
       )}
 
       {/* Keyboard Focus Ring */}
@@ -150,7 +154,7 @@ export function FloorplanTableNode({
         />
       )}
 
-      {/* Perimeter Seat Pips (renders overflow pips if over capacity) */}
+      {/* Perimeter Seat Pips */}
       {Array.from({ length: pipTotal }).map((_, idx) => {
         const angle = (idx / pipTotal) * Math.PI * 2 - Math.PI / 2;
         const px = Math.cos(angle) * 34;
@@ -222,14 +226,7 @@ export function FloorplanTableNode({
       {summary?.hasPinned && (
         <g transform="translate(-18, -19)">
           <circle cx="0" cy="0" r="7.5" fill="#d97706" />
-          <rect
-            x="-3"
-            y="-1"
-            width="6"
-            height="4.8"
-            rx="1"
-            fill="#ffffff"
-          />
+          <rect x="-3" y="-1" width="6" height="4.8" rx="1" fill="#ffffff" />
           <path
             d="M-1.8 -1 V-2.4 A1.8 1.8 0 0 1 1.8 -2.4 V-1"
             fill="none"

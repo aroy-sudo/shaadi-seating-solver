@@ -36,7 +36,6 @@ export default function GuestsPage() {
     [event?.parties]
   );
 
-  // Compute group list + filter counts in a single pass
   const { groupOptions, counts } = useMemo(() => {
     const groups = new Set<string>();
     const tally = {
@@ -139,7 +138,7 @@ export default function GuestsPage() {
         <h1 className="text-lg sm:text-xl font-bold text-stone-900">
           Party &amp; Constraint Roster
         </h1>
-        <p className="text-xs sm:text-sm text-stone-600">
+        <p className="text-xs sm:text-sm text-stone-600 max-w-2xl">
           Search every atomic <strong>Party</strong>, inspect{" "}
           <strong>Seat Cost</strong> (Guests + Wheelchair Buffers), and locate
           any party on the banquet floorplan.
@@ -147,7 +146,7 @@ export default function GuestsPage() {
       </div>
 
       {/* Filters Bar */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 shadow-sm space-y-3">
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1">
             <Search className="h-4 w-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -156,15 +155,15 @@ export default function GuestsPage() {
               aria-label="Search parties by name, ID, table, social group, or feud"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by party name, table (T05), social group, or feud..."
-              className="w-full rounded-xl border border-stone-200 pl-9 pr-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+              placeholder="Search Rajesh, T05, Groom Family..."
+              className="w-full rounded-xl border border-stone-200 pl-9 pr-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30"
             />
           </div>
           <select
             aria-label="Filter by social group"
             value={groupFilter}
             onChange={(e) => setGroupFilter(e.target.value)}
-            className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs sm:text-sm text-stone-700"
+            className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-base sm:text-sm text-stone-700"
           >
             <option value="ALL">All Social Groups</option>
             {groupOptions.map((key) => (
@@ -182,7 +181,7 @@ export default function GuestsPage() {
               type="button"
               aria-pressed={quickFilter === chip.id}
               onClick={() => setQuickFilter(chip.id)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+              className={`tactile-btn rounded-full px-3 py-1 text-xs font-medium tabular-nums ${
                 quickFilter === chip.id
                   ? "bg-stone-900 text-white"
                   : "bg-stone-100 text-stone-700 hover:bg-stone-200"
@@ -195,14 +194,14 @@ export default function GuestsPage() {
       </div>
 
       {/* Results Count */}
-      <div className="text-xs text-stone-600 px-1">
+      <div className="text-xs text-stone-600 px-1 tabular-nums">
         Showing <strong>{filteredParties.length}</strong> parties (
         {filteredParties.reduce((s, p) => s + p.size, 0)} guests ·{" "}
         {filteredParties.reduce((s, p) => s + partySeatCost(p), 0)} Seat Cost)
       </div>
 
       {filteredParties.length === 0 ? (
-        <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center space-y-2.5">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-8 text-center space-y-2.5">
           <p className="text-sm font-semibold text-stone-800">
             No matching parties found
           </p>
@@ -214,7 +213,7 @@ export default function GuestsPage() {
           <button
             type="button"
             onClick={resetFilters}
-            className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
+            className="tactile-btn rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
           >
             Reset Filters
           </button>
@@ -222,15 +221,15 @@ export default function GuestsPage() {
       ) : (
         <>
           {/* Desktop Table */}
-          <div className="hidden md:block rounded-2xl border border-stone-200 bg-white shadow-sm overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-stone-50 border-b border-stone-200 text-[11px] uppercase tracking-wider text-stone-500">
+          <div className="hidden md:block rounded-2xl border border-[var(--border-subtle)] bg-white overflow-x-auto">
+            <table className="w-full text-left text-xs tabular-nums">
+              <thead className="bg-stone-50 border-b border-stone-200 text-[11px] font-semibold text-stone-600">
                 <tr>
                   <th scope="col" className="px-3 py-2.5">
                     Party
                   </th>
                   <th scope="col" className="px-3 py-2.5">
-                    Social Group
+                    Social group
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-right">
                     Guests
@@ -245,7 +244,7 @@ export default function GuestsPage() {
                     Constraints &amp; Feuds
                   </th>
                   <th scope="col" className="px-3 py-2.5">
-                    Assigned Table
+                    Assigned table
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-right">
                     Floorplan
@@ -306,7 +305,7 @@ export default function GuestsPage() {
                         {table ? (
                           <Link
                             href={`/?table=${table.tableId}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-800 hover:bg-amber-50 hover:border-amber-300"
+                            className="tactile-btn inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-800 hover:bg-amber-50 hover:border-amber-300"
                           >
                             View on Hall
                             <ArrowUpRight className="h-3 w-3" />
@@ -331,7 +330,7 @@ export default function GuestsPage() {
               return (
                 <div
                   key={party.partyId}
-                  className="rounded-xl border border-stone-200 bg-white p-3.5 shadow-sm space-y-2 text-xs"
+                  className="rounded-xl border border-[var(--border-subtle)] bg-white p-3.5 space-y-2 text-xs tabular-nums"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -373,7 +372,7 @@ export default function GuestsPage() {
                     {table && (
                       <Link
                         href={`/?table=${table.tableId}`}
-                        className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-white"
+                        className="tactile-btn inline-flex items-center gap-1 rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-white"
                       >
                         Locate
                         <ArrowUpRight className="h-3 w-3" />

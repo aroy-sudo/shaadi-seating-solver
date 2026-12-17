@@ -44,7 +44,6 @@ export function CustomChaosBuilder({
     () => event.parties[17]?.partyId ?? event.parties[1]?.partyId ?? "P018"
   );
 
-  // Sync patch form values whenever selected party or event roster mutates
   useEffect(() => {
     const selected = event.parties.find((p) => p.partyId === patchPartyId);
     if (selected) {
@@ -108,7 +107,7 @@ export function CustomChaosBuilder({
   };
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm space-y-3">
+    <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-stone-900">
           Custom Chaos Builder
@@ -116,7 +115,7 @@ export function CustomChaosBuilder({
         <div
           role="tablist"
           aria-label="Late-RSVP patch operation"
-          className="flex items-center gap-1 rounded-lg bg-stone-100 p-0.5 text-[11px]"
+          className="flex items-center gap-1 rounded-lg bg-stone-100 p-0.5 text-xs"
         >
           {[
             { id: "ADD_PARTY" as const, label: "+ Add Party" },
@@ -129,7 +128,7 @@ export function CustomChaosBuilder({
               role="tab"
               aria-selected={builderTab === tab.id}
               onClick={() => setBuilderTab(tab.id)}
-              className={`rounded-md px-2 py-1 font-medium ${
+              className={`tactile-btn rounded-md px-2 py-1 text-[11px] font-medium ${
                 builderTab === tab.id
                   ? "bg-white text-stone-900 shadow-sm"
                   : "text-stone-600"
@@ -149,14 +148,14 @@ export function CustomChaosBuilder({
                 htmlFor="chaos-party-name"
                 className="block text-[11px] font-medium text-stone-600 mb-1"
               >
-                Party Name
+                Party name
               </label>
               <input
                 id="chaos-party-name"
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-base sm:text-xs"
                 required
               />
             </div>
@@ -165,7 +164,7 @@ export function CustomChaosBuilder({
                 htmlFor="chaos-party-size"
                 className="block text-[11px] font-medium text-stone-600 mb-1"
               >
-                Guests (Size)
+                Guests
               </label>
               <input
                 id="chaos-party-size"
@@ -179,7 +178,7 @@ export function CustomChaosBuilder({
                   setNewElders((prev) => Math.min(prev, val));
                   setNewWheelchairs((prev) => Math.min(prev, val));
                 }}
-                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
               />
             </div>
             <div>
@@ -200,7 +199,7 @@ export function CustomChaosBuilder({
                     Math.max(0, Math.min(newSize, Number(e.target.value)))
                   )
                 }
-                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
               />
             </div>
             <div>
@@ -224,7 +223,7 @@ export function CustomChaosBuilder({
                     )
                   )
                 }
-                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
               />
             </div>
             <div>
@@ -232,13 +231,13 @@ export function CustomChaosBuilder({
                 htmlFor="chaos-party-group"
                 className="block text-[11px] font-medium text-stone-600 mb-1"
               >
-                Social Group
+                Social group
               </label>
               <select
                 id="chaos-party-group"
                 value={newGroup}
                 onChange={(e) => setNewGroup(e.target.value)}
-                className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-xs bg-white"
+                className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-base sm:text-xs bg-white"
               >
                 {Object.entries(GROUP_STYLES).map(([key, val]) => (
                   <option key={key} value={key}>
@@ -266,13 +265,13 @@ export function CustomChaosBuilder({
                 htmlFor="chaos-update-party"
                 className="block text-[11px] font-medium text-stone-600 mb-1"
               >
-                Existing Party
+                Existing party
               </label>
               <select
                 id="chaos-update-party"
                 value={patchPartyId}
                 onChange={(e) => setPatchPartyId(e.target.value)}
-                className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-xs bg-white"
+                className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-base sm:text-xs bg-white"
               >
                 {event.parties.map((p) => (
                   <option key={p.partyId} value={p.partyId}>
@@ -300,7 +299,7 @@ export function CustomChaosBuilder({
                   setPatchElders((prev) => Math.min(prev, val));
                   setPatchWheelchairs((prev) => Math.min(prev, val));
                 }}
-                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
               />
             </div>
             <div>
@@ -321,7 +320,7 @@ export function CustomChaosBuilder({
                     Math.max(0, Math.min(patchSize, Number(e.target.value)))
                   )
                 }
-                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
               />
             </div>
             <div>
@@ -329,7 +328,7 @@ export function CustomChaosBuilder({
                 htmlFor="chaos-update-wheelchairs"
                 className="block text-[11px] font-medium text-stone-600 mb-1"
               >
-                Wheelchair Buffers
+                WC Buffers
               </label>
               <input
                 id="chaos-update-wheelchairs"
@@ -345,7 +344,7 @@ export function CustomChaosBuilder({
                     )
                   )
                 }
-                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
               />
             </div>
           </div>
@@ -365,7 +364,7 @@ export function CustomChaosBuilder({
                   id="chaos-feud-a"
                   value={feudA}
                   onChange={(e) => setFeudA(e.target.value)}
-                  className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-xs bg-white"
+                  className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-base sm:text-xs bg-white"
                 >
                   {event.parties.map((p) => (
                     <option key={p.partyId} value={p.partyId}>
@@ -385,7 +384,7 @@ export function CustomChaosBuilder({
                   id="chaos-feud-b"
                   value={feudB}
                   onChange={(e) => setFeudB(e.target.value)}
-                  className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-xs bg-white"
+                  className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-base sm:text-xs bg-white"
                 >
                   {event.parties.map((p) => (
                     <option key={p.partyId} value={p.partyId}>
@@ -408,14 +407,14 @@ export function CustomChaosBuilder({
         <button
           type="submit"
           disabled={isPolling || (builderTab === "ADD_FEUD" && feudInvalid)}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+          className="tactile-btn w-full inline-flex items-center justify-center gap-2 rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
         >
           {isPolling ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             <Plus className="h-3.5 w-3.5" />
           )}
-          Trigger Step Functions Late-RSVP Patch
+          Run Late-RSVP Patch
         </button>
       </form>
     </div>
