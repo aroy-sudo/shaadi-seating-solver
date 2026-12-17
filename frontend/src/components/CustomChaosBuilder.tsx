@@ -31,18 +31,35 @@ export function CustomChaosBuilder({
   const [newVip, setNewVip] = useState(false);
 
   const [patchPartyId, setPatchPartyId] = useState(
-    () => event.parties[11]?.partyId ?? event.parties[0]?.partyId ?? "P012"
+    () =>
+      event.parties.find((p) => p.wheelchairs === 0 && !p.pinnedTableId)
+        ?.partyId ??
+      event.parties[0]?.partyId ??
+      ""
   );
   const [patchSize, setPatchSize] = useState(4);
   const [patchElders, setPatchElders] = useState(0);
   const [patchWheelchairs, setPatchWheelchairs] = useState(1);
 
   const [feudA, setFeudA] = useState(
-    () => event.parties[3]?.partyId ?? event.parties[0]?.partyId ?? "P004"
+    () =>
+      event.parties.find((p) => !p.pinnedTableId)?.partyId ??
+      event.parties[0]?.partyId ??
+      ""
   );
-  const [feudB, setFeudB] = useState(
-    () => event.parties[17]?.partyId ?? event.parties[1]?.partyId ?? "P018"
-  );
+  const [feudB, setFeudB] = useState(() => {
+    const first =
+      event.parties.find((p) => !p.pinnedTableId)?.partyId ??
+      event.parties[0]?.partyId ??
+      "";
+    return (
+      event.parties.find(
+        (p) => p.partyId !== first && !p.mustAvoid.includes(first)
+      )?.partyId ??
+      event.parties[1]?.partyId ??
+      ""
+    );
+  });
 
   useEffect(() => {
     const selected = event.parties.find((p) => p.partyId === patchPartyId);

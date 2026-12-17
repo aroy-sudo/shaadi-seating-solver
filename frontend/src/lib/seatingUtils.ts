@@ -13,11 +13,22 @@ export interface PinValidationResult {
 
 export interface DisruptionComparison {
   patchPartiesMoved: number;
-  fullResolvePartiesMoved: number;
-  partiesSaved: number;
+  fullResolvePartiesMoved: number | null;
+  partiesSaved: number | null;
   patchGuestsMoved: number;
-  fullResolveGuestsMoved: number;
-  guestsSaved: number;
+  fullResolveGuestsMoved: number | null;
+  guestsSaved: number | null;
+}
+
+export interface EventConstraintStats {
+  totalGuests: number;
+  totalWheelchairs: number;
+  totalCapacity: number;
+  warmSeatsCapacity: number;
+  elderSeatCost: number;
+  warmDeficit: number;
+  eldersInDraughtCount: number;
+  totalFeudPairs: number;
 }
 
 export function partySeatCost(party: Party): number {
@@ -26,6 +37,55 @@ export function partySeatCost(party: Party): number {
 
 export function hasFeudBetween(a: Party, b: Party): boolean {
   return a.mustAvoid.includes(b.partyId) || b.mustAvoid.includes(a.partyId);
+}
+
+export function countDistinctFeudPairs(parties: Party[]): number {
+  const seen = new Set<string>();
+  for (const p of parties) {
+    for (const enemyId of p.mustAvoid) {
+      seen.add([p.partyId, enemyId].sort().join("|"));
+    }
+  }
+  return seen.size;
+}
+
+export function computeEventConstraintStats(
+  event: ShaadiEvent,
+  plan: CandidatePlan | null | undefined
+): EventConstraintStats {
+  const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
+  const totalGuests = event.parties.reduce((s, p) => s + p.size, 0);
+  const totalWheelchairs = event.parties.reduce((s, p) => s + p.wheelchairs, 0);
+  const totalCapacity = event.tables.reduce((s, t) => s + t.capacity, 0);
+  const warmSeatsCapacity = event.tables
+    .filter((t) => t.zone === "WARM_HEATER")
+    .reduce((s, t) => s + t.capacity, 0);
+  const elderSeatCost = event.parties
+    .filter((p) => p.elders > 0)
+    .reduce((s, p) => s + partySeatCost(p), 0);
+
+  let eldersInDraughtCount = 0;
+  if (plan) {
+    for (const p of event.parties) {
+      if (p.elders <= 0) continue;
+      const tid = plan.assignments[p.partyId];
+      const t = tid ? tablesById.get(tid) : undefined;
+      if (t && (t.nearDraught || t.zone === "DRAUGHT")) {
+        eldersInDraughtCount += p.elders;
+      }
+    }
+  }
+
+  return {
+    totalGuests,
+    totalWheelchairs,
+    totalCapacity,
+    warmSeatsCapacity,
+    elderSeatCost,
+    warmDeficit: Math.max(0, elderSeatCost - warmSeatsCapacity),
+    eldersInDraughtCount,
+    totalFeudPairs: countDistinctFeudPairs(event.parties),
+  };
 }
 
 export function resolveCandidatePlan(
@@ -113,7 +173,7 @@ export function buildWhyThisTableReasons(
       );
     } else if (table.nearDraught || table.zone === "DRAUGHT") {
       reasons.push(
-        `Cold draught warning near entrance for ${party.elders} elder${party.elders > 1 ? "s" : ""}`
+        `Cold draught exposure (${party.elders} elder${party.elders > 1 ? "s" : ""}) due to ${table.label} overflow from warmer seats`
       );
     }
   }
@@ -227,9 +287,26 @@ export function exportSeatingCsv(
   return [header, ...rows].join("\n");
 }
 
+export function downloadSeatingCsv(
+  event: ShaadiEvent,
+  plan: CandidatePlan,
+  strategy: string
+): void {
+  const csv = exportSeatingCsv(event, plan);
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${event.eventId}-${strategy.toLowerCase()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function computeDisruptionComparison(
   patchAssignments: Record<string, string>,
-  fullResolveAssignments: Record<string, string>,
+  fullResolveAssignments: Record<string, string> | null | undefined,
   baseAssignments: Record<string, string>,
   parties: Party[],
   addedPartyIds: Set<string> = new Set()
@@ -250,19 +327,29 @@ export function computeDisruptionComparison(
       patchGuestsMoved += party.size;
     }
 
-    const fullTid = fullResolveAssignments[party.partyId];
-    if (fullTid && fullTid !== baseTid) {
-      fullResolvePartiesMoved += 1;
-      fullResolveGuestsMoved += party.size;
+    if (fullResolveAssignments) {
+      const fullTid = fullResolveAssignments[party.partyId];
+      if (fullTid && fullTid !== baseTid) {
+        fullResolvePartiesMoved += 1;
+        fullResolveGuestsMoved += party.size;
+      }
     }
   }
 
   return {
     patchPartiesMoved,
-    fullResolvePartiesMoved,
-    partiesSaved: Math.max(0, fullResolvePartiesMoved - patchPartiesMoved),
+    fullResolvePartiesMoved: fullResolveAssignments
+      ? fullResolvePartiesMoved
+      : null,
+    partiesSaved: fullResolveAssignments
+      ? Math.max(0, fullResolvePartiesMoved - patchPartiesMoved)
+      : null,
     patchGuestsMoved,
-    fullResolveGuestsMoved,
-    guestsSaved: Math.max(0, fullResolveGuestsMoved - patchGuestsMoved),
+    fullResolveGuestsMoved: fullResolveAssignments
+      ? fullResolveGuestsMoved
+      : null,
+    guestsSaved: fullResolveAssignments
+      ? Math.max(0, fullResolveGuestsMoved - patchGuestsMoved)
+      : null,
   };
 }

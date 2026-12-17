@@ -14,7 +14,20 @@ export interface FeudArc {
   partyAName: string;
   partyBName: string;
   sameTableCollision: boolean;
+  emphasized: boolean;
 }
+
+export interface TrimmedMoveArrow {
+  startX: number;
+  startY: number;
+  ctrlX: number;
+  ctrlY: number;
+  endX: number;
+  endY: number;
+  pathD: string;
+}
+
+const TABLE_ARROW_TRIM_RADIUS = 41;
 
 export function getTableVisualStyle(
   table: Table,
@@ -31,18 +44,20 @@ export function getTableVisualStyle(
 
   if (lens === "THERMAL") {
     return {
-      ringStroke:
-        table.zone === "WARM_HEATER"
-          ? "#c27d18"
-          : table.zone === "DRAUGHT" || table.nearDraught
-          ? "#256d8c"
-          : "#7a7367",
-      circleFill:
-        table.zone === "WARM_HEATER"
-          ? "#fff9ea"
-          : table.zone === "DRAUGHT" || table.nearDraught
-          ? "#ebf6fc"
-          : "#ffffff",
+      ringStroke: summary?.hasElderInDraught
+        ? "#b91c1c"
+        : table.zone === "WARM_HEATER"
+        ? "#c27d18"
+        : table.zone === "DRAUGHT" || table.nearDraught
+        ? "#256d8c"
+        : "#7a7367",
+      circleFill: summary?.hasElderInDraught
+        ? "#fff4f2"
+        : table.zone === "WARM_HEATER"
+        ? "#fff9ea"
+        : table.zone === "DRAUGHT" || table.nearDraught
+        ? "#ebf6fc"
+        : "#ffffff",
     };
   }
 
@@ -57,12 +72,12 @@ export function getTableVisualStyle(
     return {
       ringStroke: table.wheelchairAccessible
         ? "#047857"
-        : summary?.hasPinned
+        : summary?.hasPinned || summary?.hasVip
         ? "#c27d18"
         : "#b0a799",
       circleFill: table.wheelchairAccessible
         ? "#eaf9f2"
-        : summary?.hasPinned
+        : summary?.hasPinned || summary?.hasVip
         ? "#fff9ea"
         : "#faf8f4",
     };
@@ -75,6 +90,8 @@ export function getTableVisualStyle(
           ? "#047857"
           : isMovedFrom
           ? "#c27d18"
+          : summary?.hasFeudMember
+          ? "#8e2638"
           : "#989082",
       circleFill:
         isMovedTo || hasNewParty
@@ -86,6 +103,57 @@ export function getTableVisualStyle(
   }
 
   return { ringStroke: "#7a7367", circleFill: "#ffffff" };
+}
+
+/**
+ * Computes a curved quadratic Bezier move arrow trimmed cleanly to stop just
+ * outside both table chair rims, bowing opposite ways on reciprocal 2-table swaps.
+ */
+export function computeTrimmedMoveArrow(
+  fromTable: Pick<Table, "tableId" | "x" | "y">,
+  toTable: Pick<Table, "tableId" | "x" | "y">,
+  arcIndex: number = 0,
+  isBidirectionalSwap: boolean = false
+): TrimmedMoveArrow {
+  const dx = toTable.x - fromTable.x;
+  const dy = toTable.y - fromTable.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  // Unit perpendicular normal pointing consistently relative to chord direction
+  const nx = -dy / dist;
+  const ny = dx / dist;
+
+  const baseBow = Math.min(84, Math.max(42, dist * 0.22)) + arcIndex * 24;
+  // On swaps, keep opposite bow directions cleanly apart by bowing along chord normal
+  const sign = isBidirectionalSwap ? 1 : ny <= 0 ? 1 : -1;
+  const midX = (fromTable.x + toTable.x) / 2;
+  const midY = (fromTable.y + toTable.y) / 2;
+  const ctrlX = midX + nx * baseBow * sign;
+  const ctrlY = midY + ny * baseBow * sign;
+
+  // Quadratic Bezier tangent at t=0 is (ctrl - from); at t=1 is (to - ctrl)
+  const startTanX = ctrlX - fromTable.x;
+  const startTanY = ctrlY - fromTable.y;
+  const startLen = Math.hypot(startTanX, startTanY) || 1;
+  const trimStart = Math.min(TABLE_ARROW_TRIM_RADIUS, dist * 0.35);
+  const startX = fromTable.x + (startTanX / startLen) * trimStart;
+  const startY = fromTable.y + (startTanY / startLen) * trimStart;
+
+  const endTanX = toTable.x - ctrlX;
+  const endTanY = toTable.y - ctrlY;
+  const endLen = Math.hypot(endTanX, endTanY) || 1;
+  const trimEnd = Math.min(TABLE_ARROW_TRIM_RADIUS + 2, dist * 0.35);
+  const endX = toTable.x - (endTanX / endLen) * trimEnd;
+  const endY = toTable.y - (endTanY / endLen) * trimEnd;
+
+  return {
+    startX,
+    startY,
+    ctrlX,
+    ctrlY,
+    endX,
+    endY,
+    pathD: `M ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${endX.toFixed(1)} ${endY.toFixed(1)}`,
+  };
 }
 
 export function buildFeudArcs(
@@ -118,13 +186,20 @@ export function buildFeudArcs(
       const sameTableCollision = tableA.tableId === tableB.tableId;
       const isFocused =
         focusTableId === tableA.tableId || focusTableId === tableB.tableId;
-      const isSpotlightedFeud =
-        lens === "FEUDS_MOVES" &&
-        !focusTableId &&
-        (spotlightFeudPartyIds?.has(party.partyId) ||
-          spotlightFeudPartyIds?.has(enemyId));
+      const isSpotlightedFeud = Boolean(
+        spotlightFeudPartyIds?.has(party.partyId) ||
+          spotlightFeudPartyIds?.has(enemyId)
+      );
 
-      if (!sameTableCollision && !isFocused && !isSpotlightedFeud) continue;
+      // Show focused/colliding arcs on any lens, and show ALL 8 separated pairs on FEUDS_MOVES
+      if (!sameTableCollision && !isFocused && lens !== "FEUDS_MOVES") {
+        continue;
+      }
+
+      const emphasized =
+        sameTableCollision ||
+        isFocused ||
+        (lens === "FEUDS_MOVES" && !focusTableId && isSpotlightedFeud);
 
       arcs.push({
         key,
@@ -133,6 +208,7 @@ export function buildFeudArcs(
         partyAName: party.name,
         partyBName: enemy.name,
         sameTableCollision,
+        emphasized,
       });
     }
   }

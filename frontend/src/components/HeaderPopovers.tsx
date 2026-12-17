@@ -9,31 +9,31 @@ import { STRATEGY_META } from "@/lib/theme";
 const DEMO_STEPS = [
   {
     step: "1",
-    title: "Inspect the Top-View Wedding Hall",
-    href: "/",
+    title: "Prove Heater Scarcity & Constraints on /",
+    href: "/?table=T05",
     detail:
-      "Click Table T05 to see Dada & Dadi and Nana & Nani seated warm beside the Mandap, verify 0 violations, or spotlight separated uncles Rajesh vs. Vikram.",
+      "Show 229 elder seats competing for 180 warm heater seats, inspect T05 (Pinned Wheelchairs) & T38 (Draught Alert), and toggle Feuds & Moves to verify all 8 separated pairs.",
   },
   {
     step: "2",
-    title: "Switch Strategy Profiles Live",
-    href: "/strategies",
+    title: "Switch Strategy Profiles Live in Rail",
+    href: "/",
     detail:
-      "Switch between Balanced Harmony, Warmth First, and Family Cohesion in the left rail to watch thermal coverage and family clustering shift instantly.",
+      "Toggle Balanced Harmony (70.9% warm) vs. Warmth First (79.7% warm) vs. Family Cohesion (81.9% cluster) right in the emerald rail and watch the hall adapt immediately.",
   },
   {
     step: "3",
-    title: "Trigger Late-RSVP Chaos",
-    href: "/simulator",
+    title: "Run In-Place Chaos Test & Swap Proof",
+    href: "/",
     detail:
-      "Fire Chacha's +4 Guests & Feud preset and watch AWS Step Functions isolate repairs to just a few seats instead of re-shuffling the whole 400-guest hall.",
+      "Open the Chaos Test tab beside the hall: fire Preset #1 (+4 Late Guests -> +NEW T31 badge) then Preset #2 (Sudden Wheelchair -> clean 2-table curved swap arrows with minimal churn).",
   },
   {
     step: "4",
-    title: "Audit Roster & Print Cards",
+    title: "Custom Weights, Roster & Printable Cards",
     href: "/guests",
     detail:
-      "Search any guest family, inspect wheelchair buffer allocations, or export coordinator table cards and CSV manifests directly.",
+      "Jump to Strategy Lab (/strategies) for Step Functions Lambda timings or Party Roster (/guests) to filter constraints and export CSV or print coordinator table cards.",
   },
 ];
 

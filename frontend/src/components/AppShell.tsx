@@ -86,6 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     event,
     activeJob,
     lastJob,
+    dismissedFailedJobId,
     activePlan,
     selectedStrategy,
     setSelectedStrategy,
@@ -114,7 +115,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     event?.parties.reduce((sum, p) => sum + p.size, 0) ?? 400;
   const totalTables = event?.tables.length ?? 45;
   const jobForTelemetry = activeJob ?? lastJob;
-  const showFailedState = Boolean(error) || lastJob?.status === "FAILED";
+  const showFailedState =
+    Boolean(error) ||
+    (lastJob?.status === "FAILED" && lastJob.jobId !== dismissedFailedJobId);
 
   const strategyKeys = activeJob
     ? Object.keys(activeJob.candidates).sort((a, b) => {
@@ -228,28 +231,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     aria-checked={isSelected}
                     disabled={!activeJob || isPolling}
                     onClick={() => setSelectedStrategy(key)}
-                    className={`tactile-btn w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] disabled:opacity-50 ${
+                    className={`tactile-btn w-full flex flex-col gap-1 rounded-lg px-2.5 py-2 text-left disabled:opacity-50 ${
                       isSelected
                         ? "bg-[var(--rail-surface)] text-[#f6f3ec] shadow-[inset_0_0_0_1px_rgba(227,182,91,0.4)]"
                         : "text-[#c3d3cf] hover:bg-[var(--rail-hover)] hover:text-[#f6f3ec]"
                     }`}
                   >
-                    <span
-                      className={`truncate font-medium ${
-                        isSelected ? "text-[#e3b65b]" : ""
-                      }`}
-                    >
-                      {meta.title}
-                    </span>
-                    <span
-                      className={`font-mono tabular-nums text-xs rounded px-1.5 py-0.5 shrink-0 ${
-                        isSelected
-                          ? "bg-[#e3b65b] text-[#0d2824] font-bold"
-                          : "bg-[#12332d] text-[#a6bdb7]"
-                      }`}
-                    >
-                      {candidate ? candidate.score.toFixed(1) : "—"}
-                    </span>
+                    <div className="w-full flex items-center justify-between gap-2 text-[13px]">
+                      <span
+                        className={`truncate font-medium ${
+                          isSelected ? "text-[#e3b65b]" : ""
+                        }`}
+                      >
+                        {meta.title}
+                      </span>
+                      <span
+                        className={`font-mono tabular-nums text-xs rounded px-1.5 py-0.5 shrink-0 ${
+                          isSelected
+                            ? "bg-[#e3b65b] text-[#0d2824] font-bold"
+                            : "bg-[#12332d] text-[#a6bdb7]"
+                        }`}
+                      >
+                        {candidate ? candidate.score.toFixed(1) : "—"}
+                      </span>
+                    </div>
+                    {candidate && (
+                      <div className="text-[11px] font-mono tabular-nums text-[#9cb5af]">
+                        {candidate.metrics.eldersInWarmZonePct}% warm ·{" "}
+                        {candidate.metrics.familyCohesionPct}% cluster
+                      </div>
+                    )}
                   </button>
                 );
               })}
@@ -453,7 +464,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 Reset Demo
               </button>
-              {error && (
+              {lastJob?.status === "FAILED" && (
+                <button
+                  type="button"
+                  onClick={clearError}
+                  className="tactile-btn rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
+                >
+                  Dismiss
+                </button>
+              )}
+              {error && lastJob?.status !== "FAILED" && (
                 <button
                   type="button"
                   onClick={clearError}
@@ -466,7 +486,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {!isBooting && event && !activeJob && (
+        {!isBooting && event && !activeJob && !showFailedState && (
           <div className="no-print border-b border-[#efd29a] bg-[#fef5e2] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs sm:text-sm text-[#704004]">
               <span className="font-semibold">

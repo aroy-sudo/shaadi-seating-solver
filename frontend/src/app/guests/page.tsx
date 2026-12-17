@@ -2,13 +2,14 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Search } from "lucide-react";
+import { ArrowUpRight, Download, Printer, Search } from "lucide-react";
 import {
   PartyConstraintBadges,
   ThermalZoneBadge,
 } from "@/components/ConstraintBadges";
+import { PrintableTableCards } from "@/components/PrintableTableCards";
 import { useShaadi } from "@/context/ShaadiProvider";
-import { partySeatCost } from "@/lib/seatingUtils";
+import { downloadSeatingCsv, partySeatCost } from "@/lib/seatingUtils";
 import { getGroupStyle } from "@/lib/theme";
 
 type QuickFilter =
@@ -21,7 +22,7 @@ type QuickFilter =
   | "DRAUGHT";
 
 export default function GuestsPage() {
-  const { event, activePlan } = useShaadi();
+  const { event, activePlan, selectedStrategy } = useShaadi();
   const [query, setQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("ALL");
   const [quickFilter, setQuickFilter] = useState<QuickFilter>("ALL");
@@ -132,19 +133,46 @@ export default function GuestsPage() {
     setQuickFilter("ALL");
   };
 
+  const handleExportCsv = () => {
+    if (activePlan) downloadSeatingCsv(event, activePlan, selectedStrategy);
+  };
+
   return (
     <div className="flex flex-col">
-      <div className="border-b border-[var(--border-subtle)] bg-white px-4 sm:px-6 py-3.5">
-        <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#0d2824]">
-          Party &amp; Constraint Roster
-        </h1>
-        <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-0.5 max-w-2xl">
-          Search every family party, verify Seat Cost (Guests + Wheelchair
-          Buffers), and locate any party directly on the wedding floorplan.
-        </p>
+      <div className="no-print border-b border-[var(--border-subtle)] bg-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#0d2824]">
+            Party &amp; Constraint Roster
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-0.5 max-w-2xl">
+            Search every family party, verify Seat Cost (Guests + Wheelchair
+            Buffers), and locate or export assignments directly.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={!activePlan}
+            onClick={handleExportCsv}
+            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[#f8f5ee] px-3 py-1.5 text-xs font-semibold text-[#0d2824] hover:bg-[#ece6da] disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export CSV</span>
+          </button>
+          <button
+            type="button"
+            disabled={!activePlan}
+            onClick={() => window.print()}
+            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[#0d2824] px-3 py-1.5 text-xs font-semibold text-[#f6f3ec] hover:bg-[#153933] disabled:opacity-40"
+          >
+            <Printer className="h-3.5 w-3.5 text-[#e3b65b]" />
+            <span>Print Cards</span>
+          </button>
+        </div>
       </div>
 
-      <div className="p-4 sm:p-6 space-y-4">
+      <div className="no-print p-4 sm:p-6 space-y-4">
         {/* Filters Panel */}
         <div className="rounded-xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
           <div className="flex flex-col sm:flex-row gap-2.5">
@@ -391,6 +419,12 @@ export default function GuestsPage() {
           </>
         )}
       </div>
+
+      <PrintableTableCards
+        event={event}
+        plan={activePlan}
+        strategy={selectedStrategy}
+      />
     </div>
   );
 }

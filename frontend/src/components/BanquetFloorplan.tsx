@@ -3,6 +3,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import {
   Accessibility,
+  AlertCircle,
   Flame,
   GitCompareArrows,
   Layers,
@@ -16,7 +17,10 @@ import type { ChangeDiff, ShaadiEvent } from "@/lib/contracts";
 import { buildTableSummaries } from "@/lib/theme";
 import { FloorplanTableNode } from "./floorplan/FloorplanTableNode";
 import { buildFeudArcs, type FloorplanLens } from "./floorplan/floorplanTypes";
-import { FloorplanVenueLayer } from "./floorplan/FloorplanVenueLayer";
+import {
+  FloorplanOverlayLayer,
+  FloorplanVenueLayer,
+} from "./floorplan/FloorplanVenueLayer";
 
 export type { FloorplanLens };
 
@@ -108,9 +112,14 @@ export function BanquetFloorplan({
   }, [addedPartyIds, assignments]);
 
   const spotlightFeudPartyIds = useMemo(() => {
-    const ids = new Set<string>(["P005", "P006", ...addedPartyIds]);
+    const ids = new Set<string>(addedPartyIds);
+    const firstFeud = event.parties.find((p) => p.mustAvoid.length > 0);
+    if (firstFeud) {
+      ids.add(firstFeud.partyId);
+      firstFeud.mustAvoid.forEach((enemyId) => ids.add(enemyId));
+    }
     return ids;
-  }, [addedPartyIds]);
+  }, [event.parties, addedPartyIds]);
 
   const activeFocusTableId = hoveredTableId ?? focusedTableId ?? selectedTableId;
   const feudArcs = useMemo(
@@ -123,7 +132,14 @@ export function BanquetFloorplan({
         activeFocusTableId,
         spotlightFeudPartyIds
       ),
-    [event, assignments, tablesById, lens, activeFocusTableId, spotlightFeudPartyIds]
+    [
+      event,
+      assignments,
+      tablesById,
+      lens,
+      activeFocusTableId,
+      spotlightFeudPartyIds,
+    ]
   );
 
   const fitWidth = Math.max(400, event.venue.width - FIT_MARGIN_X * 2);
@@ -167,6 +183,11 @@ export function BanquetFloorplan({
   );
 
   const hasSpotlight = Boolean(spotlightTableIds && spotlightTableIds.size > 0);
+  const eldersInDraughtTables = useMemo(
+    () =>
+      Array.from(summaries.values()).filter((s) => s.hasElderInDraught).length,
+    [summaries]
+  );
 
   return (
     <div
@@ -295,15 +316,7 @@ export function BanquetFloorplan({
           viewBox={`${vbX} ${vbY} ${vbWidth} ${vbHeight}`}
           className="w-full h-auto aspect-[3/2] block"
         >
-          <FloorplanVenueLayer
-            event={event}
-            lens={lens}
-            feudArcs={feudArcs}
-            changeDiff={changeDiff}
-            highlightedMovePartyId={highlightedMovePartyId}
-            focusTableId={activeFocusTableId}
-            tablesById={tablesById}
-          />
+          <FloorplanVenueLayer event={event} lens={lens} />
 
           {event.tables.map((table) => {
             const isMatch = spotlightTableIds?.has(table.tableId) ?? false;
@@ -330,6 +343,16 @@ export function BanquetFloorplan({
               />
             );
           })}
+
+          <FloorplanOverlayLayer
+            lens={lens}
+            feudArcs={feudArcs}
+            changeDiff={changeDiff}
+            highlightedMovePartyId={highlightedMovePartyId}
+            focusTableId={activeFocusTableId}
+            addedTableIds={addedTableIds}
+            tablesById={tablesById}
+          />
         </svg>
 
         {/* Sleek Emerald Floating Hover Tooltip */}
@@ -357,13 +380,19 @@ export function BanquetFloorplan({
                   Wheelchair Accessible
                 </span>
               )}
+              {tooltipSummary.hasElderInDraught && (
+                <span className="rounded bg-[#7f1d1d] px-2 py-0.5 text-[#fecaca] font-semibold">
+                  {tooltipSummary.eldersCount} Elder in Draught
+                </span>
+              )}
             </div>
             {tooltipSummary.parties.length > 0 ? (
               <ul className="space-y-0.5 text-xs text-[#d6e4e0]">
                 {tooltipSummary.parties.map((p) => (
                   <li key={p.partyId} className="truncate">
                     • {p.name} ({p.size}g
-                    {p.wheelchairs > 0 ? ` +${p.wheelchairs}w` : ""})
+                    {p.wheelchairs > 0 ? ` +${p.wheelchairs}w` : ""}
+                    {p.elders > 0 ? `, ${p.elders}e` : ""})
                   </li>
                 ))}
               </ul>
@@ -378,7 +407,10 @@ export function BanquetFloorplan({
       <div className="border-t border-[var(--border-subtle)] px-3 sm:px-4 py-2 bg-[#f8f5ee] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--ink-primary)]">
         {lens === "GROUPS" ? (
           SIDE_LEGEND.map((item) => (
-            <span key={item.label} className="inline-flex items-center gap-1.5 font-medium">
+            <span
+              key={item.label}
+              className="inline-flex items-center gap-1.5 font-medium"
+            >
               <span
                 className="h-3 w-3 rounded-sm shrink-0"
                 style={{ backgroundColor: item.color }}
@@ -389,12 +421,12 @@ export function BanquetFloorplan({
         ) : lens === "FEUDS_MOVES" ? (
           <>
             <span className="inline-flex items-center gap-1.5 font-medium">
-              <span className="h-3 w-3 rounded-full border-2 border-[#047857] bg-[#ecf9f3]" />
-              Moved / Added Here
+              <span className="h-3 w-3 rounded-full border-2 border-[#047857] bg-[#e6f8ef]" />
+              Moved / +NEW Table
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium">
               <span className="h-3 w-3 rounded-full border-2 border-dashed border-[#c27d18]" />
-              Moved From
+              Vacated Source
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium">
               <span className="h-0.5 w-4 border-t-2 border-[#047857]" />
@@ -402,7 +434,26 @@ export function BanquetFloorplan({
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium">
               <span className="h-0.5 w-4 border-t-2 border-dashed border-[#b91c1c]" />
-              Feud Separated
+              All Separated Feud Pairs
+            </span>
+          </>
+        ) : lens === "ACCESSIBILITY" ? (
+          <>
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <Accessibility className="h-3.5 w-3.5 text-[#047857]" />
+              Wide-Aisle Table (17)
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="h-2.5 w-4 rounded-sm bg-[#10b981] border border-[#0d2824]" />
+              +1 Wheelchair Buffer Bay
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <Lock className="h-3.5 w-3.5 text-[#c27d18]" />
+              Locked VIP Table
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="h-3 w-3 rounded-full bg-[#e3b65b] border border-[#0d2824]" />
+              Unpinned VIP
             </span>
           </>
         ) : (
@@ -420,17 +471,15 @@ export function BanquetFloorplan({
               Seated Chair
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-4 rounded-sm bg-[#f3efe6] border border-[#c2b6a2]" />
-              Open Seat
+              <span className="h-2.5 w-4 rounded-sm bg-[#10b981] border border-[#0d2824]" />
+              Wheelchair Buffer (+1)
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Accessibility className="h-3.5 w-3.5 text-[#047857]" />
-              Wheelchair Bay
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5 text-[#c27d18]" />
-              Pinned VIP
-            </span>
+            {eldersInDraughtTables > 0 && (
+              <span className="inline-flex items-center gap-1 text-[#b91c1c] font-semibold">
+                <AlertCircle className="h-3.5 w-3.5" />
+                Elder in Draught Alert ({eldersInDraughtTables})
+              </span>
+            )}
           </>
         )}
       </div>

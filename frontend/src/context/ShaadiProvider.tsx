@@ -26,17 +26,26 @@ import type {
   ShaadiEvent,
   SolveRequest,
 } from "@/lib/contracts";
-import { resolveCandidatePlan } from "@/lib/seatingUtils";
+import {
+  computeDisruptionComparison,
+  computeEventConstraintStats,
+  resolveCandidatePlan,
+  type DisruptionComparison,
+  type EventConstraintStats,
+} from "@/lib/seatingUtils";
 
 export interface ShaadiContextValue {
   event: ShaadiEvent | null;
   activeJob: SeatingJob | null;
   lastJob: SeatingJob | null;
+  dismissedFailedJobId: string | null;
   baselineAssignments: Record<string, string> | null;
   lastAddedPartyIds: string[];
+  addedIdSet: Set<string>;
   selectedStrategy: string;
   activePlan: CandidatePlan | null;
-  baselinePlan: CandidatePlan | null;
+  disruptionComparison: DisruptionComparison | null;
+  constraintStats: EventConstraintStats | null;
   isBooting: boolean;
   isPolling: boolean;
   pollingMessage: string | null;
@@ -105,6 +114,9 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
   const [event, setEvent] = useState<ShaadiEvent | null>(null);
   const [activeJob, setActiveJob] = useState<SeatingJob | null>(null);
   const [lastJob, setLastJob] = useState<SeatingJob | null>(null);
+  const [dismissedFailedJobId, setDismissedFailedJobId] = useState<
+    string | null
+  >(null);
   const [baselineAssignments, setBaselineAssignments] = useState<Record<
     string,
     string
@@ -131,8 +143,9 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
   const refreshEvent = useCallback(async () => {
     const { seq, signal } = beginRequest();
     setError(null);
+    setDismissedFailedJobId(null);
     try {
-      const data = await loadEventWithAutoSeed(DEFAULT_EVENT_ID);
+      const data = await loadEventWithAutoSeed(DEFAULT_EVENT_ID, signal);
       if (seq !== requestSeqRef.current || signal.aborted) return;
 
       setEvent(data.event);
@@ -158,7 +171,10 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
           signal
         );
         if (seq !== requestSeqRef.current || signal.aborted) return;
-        const refreshedAfterPoll = await getEventState(data.event.eventId);
+        const refreshedAfterPoll = await getEventState(
+          data.event.eventId,
+          signal
+        );
         if (seq !== requestSeqRef.current || signal.aborted) return;
         setEvent(refreshedAfterPoll.event);
         resolvedJob = refreshedAfterPoll.activeJob ?? resolvedJob;
@@ -182,7 +198,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      if (mockMode && resolvedJob?.mode === "LATE_RSVP") {
+      if (resolvedJob?.mode === "LATE_RSVP") {
         const saved = readSimBaseline();
         setBaselineAssignments(saved.baselineAssignments);
         setLastAddedPartyIds(saved.lastAddedPartyIds);
@@ -206,7 +222,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
         setPollingMessage(null);
       }
     }
-  }, [beginRequest, mockMode]);
+  }, [beginRequest]);
 
   useEffect(() => {
     void refreshEvent();
@@ -218,6 +234,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
   const resetDemo = useCallback(async () => {
     const { seq } = beginRequest();
     setError(null);
+    setDismissedFailedJobId(null);
     setIsPolling(true);
     setPollingMessage("Resetting 400-guest winter wedding fixture...");
     try {
@@ -256,6 +273,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       const targetEventId = event?.eventId ?? DEFAULT_EVENT_ID;
       const { seq, signal } = beginRequest();
       setError(null);
+      setDismissedFailedJobId(null);
       setIsPolling(true);
       setPollingMessage(startMessage);
 
@@ -286,7 +304,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
           return finalJob;
         }
 
-        const refreshed = await getEventState(targetEventId);
+        const refreshed = await getEventState(targetEventId, signal);
         if (seq !== requestSeqRef.current || signal.aborted) return null;
         setEvent(refreshed.event);
         const resolvedJob = refreshed.activeJob ?? finalJob;
@@ -295,15 +313,11 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
         if (mode === "LATE_RSVP" && snapshotBaseline) {
           setBaselineAssignments(snapshotBaseline);
           setLastAddedPartyIds(addedIds);
-          if (mockMode) {
-            writeSimBaseline(snapshotBaseline, addedIds);
-          }
+          writeSimBaseline(snapshotBaseline, addedIds);
         } else {
           setBaselineAssignments(null);
           setLastAddedPartyIds([]);
-          if (mockMode) {
-            writeSimBaseline(null, []);
-          }
+          writeSimBaseline(null, []);
         }
 
         setSelectedStrategy(pickDefaultStrategy(resolvedJob));
@@ -325,7 +339,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [beginRequest, event?.eventId, mockMode]
+    [beginRequest, event?.eventId]
   );
 
   const runSolve = useCallback(
@@ -345,10 +359,17 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
     [executeAndPollJob]
   );
 
+  const activePlan = useMemo(
+    () => resolveCandidatePlan(activeJob, selectedStrategy),
+    [activeJob, selectedStrategy]
+  );
+
   const runRsvpPatch = useCallback(
     async (payload: RsvpPatchRequest) => {
-      const basePlan = resolveCandidatePlan(activeJob);
-      const snapshot = basePlan?.assignments ? { ...basePlan.assignments } : null;
+      // Snapshot the currently viewed plan so pins/chaos reflect what the user sees
+      const snapshot = activePlan?.assignments
+        ? { ...activePlan.assignments }
+        : null;
       const addedIds = (payload.addedParties ?? []).map((p) => p.partyId);
 
       return executeAndPollJob(
@@ -361,36 +382,68 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
         snapshot
       );
     },
-    [activeJob, executeAndPollJob]
+    [activePlan, executeAndPollJob]
   );
 
-  const baselinePlan = useMemo(
-    () => resolveCandidatePlan(activeJob),
-    [activeJob]
+  const addedIdSet = useMemo(
+    () => new Set(lastAddedPartyIds),
+    [lastAddedPartyIds]
   );
 
-  const activePlan = useMemo(
-    () => resolveCandidatePlan(activeJob, selectedStrategy),
-    [activeJob, selectedStrategy]
-  );
+  const disruptionComparison = useMemo(() => {
+    if (
+      !event ||
+      !activeJob ||
+      activeJob.mode !== "LATE_RSVP" ||
+      !baselineAssignments
+    ) {
+      return null;
+    }
+    const patchPlan = activeJob.candidates[activeJob.selectedStrategy];
+    if (!patchPlan) return null;
+    const fullBalanced = activeJob.candidates.BALANCED;
+
+    return computeDisruptionComparison(
+      patchPlan.assignments,
+      fullBalanced?.assignments ?? null,
+      baselineAssignments,
+      event.parties,
+      addedIdSet
+    );
+  }, [event, activeJob, baselineAssignments, addedIdSet]);
+
+  const constraintStats = useMemo(() => {
+    if (!event) return null;
+    return computeEventConstraintStats(event, activePlan);
+  }, [event, activePlan]);
+
+  const clearError = useCallback(() => {
+    setError(null);
+    if (lastJob?.status === "FAILED") {
+      setDismissedFailedJobId(lastJob.jobId);
+    }
+  }, [lastJob]);
 
   const value = useMemo<ShaadiContextValue>(
     () => ({
       event,
       activeJob,
       lastJob,
+      dismissedFailedJobId,
       baselineAssignments,
       lastAddedPartyIds,
+      addedIdSet,
       selectedStrategy,
       activePlan,
-      baselinePlan,
+      disruptionComparison,
+      constraintStats,
       isBooting,
       isPolling,
       pollingMessage,
       error,
       mockMode,
       setSelectedStrategy,
-      clearError: () => setError(null),
+      clearError,
       refreshEvent,
       resetDemo,
       runSolve,
@@ -400,16 +453,20 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       event,
       activeJob,
       lastJob,
+      dismissedFailedJobId,
       baselineAssignments,
       lastAddedPartyIds,
+      addedIdSet,
       selectedStrategy,
       activePlan,
-      baselinePlan,
+      disruptionComparison,
+      constraintStats,
       isBooting,
       isPolling,
       pollingMessage,
       error,
       mockMode,
+      clearError,
       refreshEvent,
       resetDemo,
       runSolve,
@@ -425,7 +482,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
 export function useShaadi(): ShaadiContextValue {
   const ctx = useContext(ShaadiContext);
   if (!ctx) {
-    throw new Error("useShaadi must be used inside <ShaadiProvider>.");
+    throw new Error("useShaadi must be used within a ShaadiProvider");
   }
   return ctx;
 }

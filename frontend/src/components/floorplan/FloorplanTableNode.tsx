@@ -72,6 +72,7 @@ export function FloorplanTableNode({
     table.zone.replace(/_/g, " "),
     table.wheelchairAccessible ? "wheelchair accessible" : null,
     summary?.hasPinned ? "pinned VIP" : null,
+    summary?.hasElderInDraught ? "elder in doorway draught" : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -82,17 +83,18 @@ export function FloorplanTableNode({
   ) => {
     if (isOverflow) return "#dc2626";
     if (!slot) return "#f3efe6";
-    if (slot.isBuffer) return "#047857";
+    // Keep Wheelchair Buffer bays unmistakably distinct from regular guest chairs across ALL lenses
+    if (slot.isBuffer) return "#10b981";
     if (lens === "GROUPS") return slot.sideColor;
     if (lens === "FEUDS_MOVES") {
       if (isMovedTo || hasNewParty) return "#047857";
       if (isMovedFrom) return "#c27d18";
-      return "#526660";
+      return summary?.hasFeudMember ? "#8e2638" : "#5a6b65";
     }
     if (lens === "ACCESSIBILITY") {
-      if (table.wheelchairAccessible) return "#047857";
-      if (summary?.hasPinned) return "#c27d18";
-      return "#939894";
+      if (table.wheelchairAccessible) return "#27574c";
+      if (summary?.hasPinned || summary?.hasVip) return "#8a5105";
+      return "#8d9590";
     }
     return "#164e44";
   };
@@ -119,7 +121,7 @@ export function FloorplanTableNode({
       }}
     >
       {/* Pulse Ring on Newly Repaired Tables */}
-      {lens === "FEUDS_MOVES" && (isMovedTo || hasNewParty) && (
+      {(hasNewParty || (lens === "FEUDS_MOVES" && isMovedTo)) && (
         <circle
           cx="0"
           cy="0"
@@ -158,7 +160,8 @@ export function FloorplanTableNode({
       {/* Selected / Hover / Move Halo */}
       {(isSelected ||
         isHovered ||
-        (lens === "FEUDS_MOVES" && (isMovedTo || isMovedFrom || hasNewParty))) && (
+        hasNewParty ||
+        (lens === "FEUDS_MOVES" && (isMovedTo || isMovedFrom))) && (
         <circle
           cx="0"
           cy="0"
@@ -176,14 +179,14 @@ export function FloorplanTableNode({
         />
       )}
 
-      {/* Upscaled Sculpted Radial Banquet Chairs Hugging Perimeter */}
+      {/* Sculpted Radial Banquet Chairs Hugging Perimeter */}
       {Array.from({ length: slotCount }).map((_, idx) => {
         const angleDeg = (idx / slotCount) * 360;
         const slot = seatSlots[idx];
         const isOverflow = idx >= table.capacity;
         const fill = resolveChairFill(slot, isOverflow);
-        const w = slot?.isBuffer ? 14.2 : 11.4;
-        const h = slot?.isBuffer ? 7 : 6.2;
+        const w = slot?.isBuffer ? 14.8 : 11.4;
+        const h = slot?.isBuffer ? 7.4 : 6.2;
         return (
           <g key={idx} transform={`rotate(${angleDeg})`}>
             <rect
@@ -191,16 +194,22 @@ export function FloorplanTableNode({
               y={-42.6}
               width={w}
               height={h}
-              rx={slot?.isBuffer ? 3.2 : 2.5}
+              rx={slot?.isBuffer ? 3.5 : 2.5}
               fill={fill}
-              stroke={!slot && !isOverflow ? "#c2b6a2" : slot?.isBuffer ? "#fffdf9" : "none"}
+              stroke={
+                !slot && !isOverflow
+                  ? "#c2b6a2"
+                  : slot?.isBuffer
+                  ? "#0d2824"
+                  : "none"
+              }
               strokeWidth={!slot && !isOverflow ? 1.1 : slot?.isBuffer ? 1 : 0}
             />
           </g>
         );
       })}
 
-      {/* Main Generous Round Banquet Tablecloth */}
+      {/* Main Round Banquet Tablecloth */}
       <circle
         cx="0"
         cy="0"
@@ -251,7 +260,7 @@ export function FloorplanTableNode({
         {seatsUsed}/{table.capacity}
       </text>
 
-      {/* Crisp Wheelchair Seal (Accessible Tables Only) */}
+      {/* Wheelchair Seal (Accessible Tables) */}
       {table.wheelchairAccessible && (
         <g transform="translate(24, -24)">
           <circle
@@ -274,7 +283,7 @@ export function FloorplanTableNode({
         </g>
       )}
 
-      {/* Crisp Pinned VIP Seal (Pinned Tables Only) */}
+      {/* Pinned VIP Lock Seal */}
       {summary?.hasPinned && (
         <g transform="translate(-24, -24)">
           <circle
@@ -292,6 +301,48 @@ export function FloorplanTableNode({
             stroke="#ffffff"
             strokeWidth="1.5"
           />
+        </g>
+      )}
+
+      {/* Unpinned VIP Star Seal (Visible on Access & VIP lens so all 14 VIP tables stand out) */}
+      {lens === "ACCESSIBILITY" && summary?.hasVip && !summary.hasPinned && (
+        <g transform="translate(-24, -24)">
+          <circle
+            cx="0"
+            cy="0"
+            r="8"
+            fill="#e3b65b"
+            stroke="#0d2824"
+            strokeWidth="1.2"
+          />
+          <path
+            d="M0 -4.2 L1.2 -1.4 L4.2 -1.1 L1.9 0.9 L2.6 3.9 L0 2.3 L-2.6 3.9 L-1.9 0.9 L-4.2 -1.1 L-1.2 -1.4 Z"
+            fill="#0d2824"
+          />
+        </g>
+      )}
+
+      {/* Draught-Exposed Elder Warning Seal */}
+      {summary?.hasElderInDraught && (
+        <g transform="translate(24, 24)">
+          <circle
+            cx="0"
+            cy="0"
+            r="8.5"
+            fill="#b91c1c"
+            stroke="#fffdf9"
+            strokeWidth="1.4"
+          />
+          <text
+            x="0"
+            y="3.5"
+            textAnchor="middle"
+            fontSize="10"
+            fontWeight="800"
+            fill="#ffffff"
+          >
+            !
+          </text>
         </g>
       )}
     </g>

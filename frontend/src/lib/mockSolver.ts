@@ -100,7 +100,9 @@ export async function mockTriggerSolve(
 
   const preferredBest = req.customWeights
     ? balancedPlan
-    : [warmthPlan, familyPlan, balancedPlan].sort((a, b) => {
+    : balancedPlan.hardViolations === 0
+    ? balancedPlan
+    : [balancedPlan, warmthPlan, familyPlan].sort((a, b) => {
         if (a.hardViolations !== b.hardViolations) {
           return a.hardViolations - b.hardViolations;
         }
@@ -189,9 +191,15 @@ export async function mockTriggerRsvpPatch(
           "VALIDATION_ERROR"
         );
       }
-      if (np.size < 1 || np.elders > np.size) {
+      if (
+        np.size < 1 ||
+        np.elders < 0 ||
+        np.wheelchairs < 0 ||
+        np.elders > np.size ||
+        np.wheelchairs > np.size
+      ) {
         throw new ApiRequestError(
-          `Invalid guest/elder counts on ${np.partyId}`,
+          `Invalid guest/elder/wheelchair counts on ${np.partyId}`,
           400,
           "VALIDATION_ERROR"
         );
@@ -228,9 +236,15 @@ export async function mockTriggerRsvpPatch(
       const oldSize = existing.size;
       const oldPin = existing.pinnedTableId;
       Object.assign(existing, patch);
-      if (existing.size < 1 || existing.elders > existing.size) {
+      if (
+        existing.size < 1 ||
+        existing.elders < 0 ||
+        existing.wheelchairs < 0 ||
+        existing.elders > existing.size ||
+        existing.wheelchairs > existing.size
+      ) {
         throw new ApiRequestError(
-          `Invalid guest/elder counts on ${existing.partyId}`,
+          `Invalid guest/elder/wheelchair counts on ${existing.partyId}`,
           400,
           "VALIDATION_ERROR"
         );
@@ -253,13 +267,25 @@ export async function mockTriggerRsvpPatch(
 
   if (req.newConflicts) {
     for (const [aId, bId] of req.newConflicts) {
+      if (aId === bId) {
+        throw new ApiRequestError(
+          `Cannot add self-referencing feud on ${aId}`,
+          400,
+          "VALIDATION_ERROR"
+        );
+      }
       const a = partiesById.get(aId);
       const b = partiesById.get(bId);
-      if (a && b && aId !== bId) {
-        if (!a.mustAvoid.includes(bId)) a.mustAvoid.push(bId);
-        if (!b.mustAvoid.includes(aId)) b.mustAvoid.push(aId);
-        reasons.set(bId, `Separated from ${a.name} due to newly added feud`);
+      if (!a || !b) {
+        throw new ApiRequestError(
+          `Unknown partyId in newConflicts: [${aId}, ${bId}]`,
+          400,
+          "VALIDATION_ERROR"
+        );
       }
+      if (!a.mustAvoid.includes(bId)) a.mustAvoid.push(bId);
+      if (!b.mustAvoid.includes(aId)) b.mustAvoid.push(aId);
+      reasons.set(bId, `Separated from ${a.name} due to newly added feud`);
     }
   }
 

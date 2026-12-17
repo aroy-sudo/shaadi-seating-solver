@@ -84,12 +84,16 @@ export async function seedDemoEvent(): Promise<ShaadiEvent> {
 }
 
 export async function getEventState(
-  eventId: string = DEFAULT_EVENT_ID
+  eventId: string = DEFAULT_EVENT_ID,
+  signal?: AbortSignal
 ): Promise<GetEventResponse> {
   if (isMockMode()) {
     return mockGetEvent(eventId);
   }
-  return fetchJson<GetEventResponse>(`/events/${encodeURIComponent(eventId)}`);
+  return fetchJson<GetEventResponse>(
+    `/events/${encodeURIComponent(eventId)}`,
+    signal ? { signal } : undefined
+  );
 }
 
 /**
@@ -97,10 +101,11 @@ export async function getEventState(
  * if Live AWS DynamoDB returns 404 EVENT_NOT_FOUND on first boot.
  */
 export async function loadEventWithAutoSeed(
-  eventId: string = DEFAULT_EVENT_ID
+  eventId: string = DEFAULT_EVENT_ID,
+  signal?: AbortSignal
 ): Promise<GetEventResponse> {
   try {
-    return await getEventState(eventId);
+    return await getEventState(eventId, signal);
   } catch (err) {
     const isMissingEvent =
       err instanceof ApiRequestError && err.code === "EVENT_NOT_FOUND";
@@ -146,13 +151,15 @@ export async function startRsvpPatchJob(
 
 export async function getJobStatus(
   eventId: string,
-  jobId: string
+  jobId: string,
+  signal?: AbortSignal
 ): Promise<SeatingJob> {
   if (isMockMode()) {
     return mockGetJob(eventId, jobId);
   }
   return fetchJson<SeatingJob>(
-    `/events/${encodeURIComponent(eventId)}/jobs/${encodeURIComponent(jobId)}`
+    `/events/${encodeURIComponent(eventId)}/jobs/${encodeURIComponent(jobId)}`,
+    signal ? { signal } : undefined
   );
 }
 
@@ -168,7 +175,7 @@ export async function pollJobUntilDone(
     if (signal?.aborted) {
       throw new DOMException("Polling aborted", "AbortError");
     }
-    const job = await getJobStatus(eventId, jobId);
+    const job = await getJobStatus(eventId, jobId, signal);
     if (signal?.aborted) {
       throw new DOMException("Polling aborted", "AbortError");
     }

@@ -45,7 +45,6 @@ export function TableInspector({
     event,
     activeJob,
     activePlan,
-    baselinePlan,
     selectedStrategy,
     isPolling,
     runRsvpPatch,
@@ -81,14 +80,37 @@ export function TableInspector({
         addItem(p.pinnedTableId, `${p.pinnedTableId} · ${p.name}`, "Pinned VIP");
       }
     }
+
     const assignments = activePlan?.assignments ?? {};
-    for (const pid of ["P005", "P006"]) {
-      const party = partiesById.get(pid);
-      const tid = assignments[pid];
-      if (party && tid) {
-        addItem(tid, `${tid} · ${party.name}`, "Feud Separated");
+    const firstFeudParty = event.parties.find((p) => p.mustAvoid.length > 0);
+    if (firstFeudParty) {
+      addItem(
+        assignments[firstFeudParty.partyId],
+        `${assignments[firstFeudParty.partyId]} · ${firstFeudParty.name}`,
+        "Feud Separated"
+      );
+      const enemy = partiesById.get(firstFeudParty.mustAvoid[0]);
+      if (enemy) {
+        addItem(
+          assignments[enemy.partyId],
+          `${assignments[enemy.partyId]} · ${enemy.name}`,
+          "Feud Separated"
+        );
       }
     }
+
+    const draughtElderSummary = Array.from(summaries.values()).find(
+      (s) => s.hasElderInDraught
+    );
+    if (draughtElderSummary) {
+      const elderParty = draughtElderSummary.parties.find((p) => p.elders > 0);
+      addItem(
+        draughtElderSummary.table.tableId,
+        `${draughtElderSummary.table.tableId} · ${elderParty?.name ?? "Draught Overflow"}`,
+        "Elder Draught Alert"
+      );
+    }
+
     if (items.length === 0 && event.tables[0]) {
       addItem(
         event.tables[0].tableId,
@@ -96,14 +118,13 @@ export function TableInspector({
         "Front Row"
       );
     }
-    return items.slice(0, 5);
-  }, [event, activePlan, partiesById]);
+    return items.slice(0, 6);
+  }, [event, activePlan, partiesById, summaries]);
 
   if (!event) return null;
 
   const summary = selectedTableId ? summaries.get(selectedTableId) : null;
-  const baselineAssignments =
-    baselinePlan?.assignments ?? activePlan?.assignments ?? {};
+  const activeAssignments = activePlan?.assignments ?? {};
 
   if (!summary) {
     const totalGuests = event.parties.reduce((s, p) => s + p.size, 0);
@@ -268,14 +289,14 @@ export function TableInspector({
               table,
               parties,
               partiesById,
-              baselineAssignments
+              activeAssignments
             );
             const isPinnedHere = party.pinnedTableId === table.tableId;
             const selfPinCheck = canPinPartyToTable(
               party,
               table,
               event.parties,
-              baselineAssignments
+              activeAssignments
             );
             const draftTarget = pinDrafts[party.partyId] ?? "";
 
@@ -371,7 +392,7 @@ export function TableInspector({
                             party,
                             candidate,
                             event.parties,
-                            baselineAssignments
+                            activeAssignments
                           );
                           return (
                             <option

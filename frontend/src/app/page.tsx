@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Download,
   Flame,
+  Loader2,
   Play,
   Printer,
   Search,
@@ -18,15 +19,12 @@ import {
   BanquetFloorplan,
   type FloorplanLens,
 } from "@/components/BanquetFloorplan";
+import { PrintableTableCards } from "@/components/PrintableTableCards";
 import { TableInspector } from "@/components/TableInspector";
 import { useShaadi } from "@/context/ShaadiProvider";
 import { CHAOS_PRESETS } from "@/lib/chaosPresets";
-import {
-  computeDisruptionComparison,
-  exportSeatingCsv,
-  partySeatCost,
-} from "@/lib/seatingUtils";
-import { buildTableSummaries, STRATEGY_META } from "@/lib/theme";
+import { downloadSeatingCsv } from "@/lib/seatingUtils";
+import { STRATEGY_META } from "@/lib/theme";
 
 const LENS_KEYS: FloorplanLens[] = [
   "THERMAL",
@@ -45,8 +43,10 @@ function FloorplanWorkspace() {
     activeJob,
     lastJob,
     activePlan,
-    baselineAssignments,
     lastAddedPartyIds,
+    addedIdSet,
+    disruptionComparison,
+    constraintStats,
     selectedStrategy,
     setSelectedStrategy,
     isPolling,
@@ -140,42 +140,15 @@ function FloorplanWorkspace() {
     return matched;
   }, [spotlightQuery, event, activePlan]);
 
-  const printSummaries = useMemo(() => {
-    if (!event || !activePlan) return [];
-    const map = buildTableSummaries(
-      event.tables,
-      event.parties,
-      activePlan.assignments
-    );
-    return event.tables.map((t) => map.get(t.tableId)!).filter(Boolean);
-  }, [event, activePlan]);
-
-  const addedIdSet = useMemo(
-    () => new Set(lastAddedPartyIds),
-    [lastAddedPartyIds]
-  );
-
-  const disruptionComparison = useMemo(() => {
-    if (
-      !event ||
-      !activeJob ||
-      activeJob.mode !== "LATE_RSVP" ||
-      !baselineAssignments
-    ) {
-      return null;
-    }
-    const patchPlan = activeJob.candidates[activeJob.selectedStrategy];
-    const fullBalanced = activeJob.candidates.BALANCED;
-    if (!patchPlan || !fullBalanced) return null;
-
-    return computeDisruptionComparison(
-      patchPlan.assignments,
-      fullBalanced.assignments,
-      baselineAssignments,
-      event.parties,
-      addedIdSet
-    );
-  }, [event, activeJob, baselineAssignments, addedIdSet]);
+  const newlyAddedParties = useMemo(() => {
+    if (!event || addedIdSet.size === 0 || !activePlan) return [];
+    return event.parties
+      .filter((p) => addedIdSet.has(p.partyId))
+      .map((p) => ({
+        party: p,
+        tableId: activePlan.assignments[p.partyId] ?? null,
+      }));
+  }, [event, addedIdSet, activePlan]);
 
   if (!event) return null;
 
@@ -189,17 +162,7 @@ function FloorplanWorkspace() {
   };
 
   const handleExportCsv = () => {
-    if (!activePlan) return;
-    const csv = exportSeatingCsv(event, activePlan);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${event.eventId}-${selectedStrategy.toLowerCase()}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (activePlan) downloadSeatingCsv(event, activePlan, selectedStrategy);
   };
 
   const handleQuickChaosPreset = async (presetId: string) => {
@@ -207,12 +170,16 @@ function FloorplanWorkspace() {
     const preset = CHAOS_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setHighlightedMovePartyId(null);
-    await runRsvpPatch(preset.buildPayload(event, activeJob));
+    await runRsvpPatch(preset.buildPayload(event, activeJob, selectedStrategy));
   };
 
-  const totalGuests = event.parties.reduce((s, p) => s + p.size, 0);
-  const totalWheelchairs = event.parties.reduce((s, p) => s + p.wheelchairs, 0);
-  const totalCapacity = event.tables.reduce((s, t) => s + t.capacity, 0);
+  const totalGuests = constraintStats?.totalGuests ?? 400;
+  const totalWheelchairs = constraintStats?.totalWheelchairs ?? 8;
+  const totalCapacity = constraintStats?.totalCapacity ?? 450;
+  const warmSeatsCap = constraintStats?.warmSeatsCapacity ?? 180;
+  const elderSeatCost = constraintStats?.elderSeatCost ?? 229;
+  const eldersInDraught = constraintStats?.eldersInDraughtCount ?? 0;
+
   const metrics = activePlan?.metrics;
   const hardViolations = activePlan?.hardViolations ?? 0;
   const lateRsvpDiff =
@@ -222,9 +189,9 @@ function FloorplanWorkspace() {
     <div className="flex flex-col">
       {/* Slim Top Operational Ledger & Action Bar */}
       <div className="no-print border-b border-[var(--border-subtle)] bg-white px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        {/* Hairline-Divided Guarantee Metrics */}
+        {/* Hairline-Divided Guarantee & Scarcity Proof Metrics */}
         <div className="grid grid-cols-2 sm:flex sm:items-center gap-x-5 gap-y-2 sm:gap-0 sm:divide-x sm:divide-[var(--border-subtle)] tabular-nums">
-          <div className="sm:pr-5">
+          <div className="sm:pr-4">
             <div className="flex items-center gap-1.5 text-base font-bold font-mono text-[#0d2824] leading-tight">
               <span
                 className={`h-2.5 w-2.5 rounded-full ${
@@ -248,16 +215,27 @@ function FloorplanWorkspace() {
             </div>
           </div>
 
-          <div className="sm:px-5">
-            <div className="text-base font-bold font-mono text-[#8a5105] leading-tight">
-              {metrics ? `${metrics.eldersInWarmZonePct}%` : "—"}
+          <div
+            className="sm:px-4"
+            title={`${elderSeatCost} elder-party seats competing for ${warmSeatsCap} heated seats (${Math.max(0, elderSeatCost - warmSeatsCap)}-seat deficit)`}
+          >
+            <div className="flex items-baseline gap-1.5 text-base font-bold font-mono text-[#8a5105] leading-tight">
+              <span>{metrics ? `${metrics.eldersInWarmZonePct}%` : "—"}</span>
+              <span className="text-[11px] font-medium text-[var(--ink-secondary)]">
+                ({warmSeatsCap}/{elderSeatCost} cap)
+              </span>
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)]">
-              Elders Warm
+            <div className="text-xs font-medium text-[var(--ink-secondary)] flex items-center gap-1.5">
+              <span>Elders Warm</span>
+              {activePlan && eldersInDraught > 0 && (
+                <span className="font-mono text-[10px] font-semibold text-[#b91c1c]">
+                  · {eldersInDraught} in draught
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="sm:px-5">
+          <div className="sm:px-4">
             <div className="text-base font-bold font-mono text-[#047857] leading-tight">
               {metrics ? `${metrics.wheelchairCompliancePct}%` : "—"}
             </div>
@@ -266,20 +244,25 @@ function FloorplanWorkspace() {
             </div>
           </div>
 
-          <div className="hidden md:block sm:px-5">
+          <div className="hidden md:block sm:px-4">
             <div className="text-base font-bold font-mono text-[#0d2824] leading-tight">
               {metrics ? `${metrics.feudsSeparatedPct}%` : "—"}
             </div>
             <div className="text-xs font-medium text-[var(--ink-secondary)]">
-              Feuds Apart
+              {constraintStats?.totalFeudPairs ?? 8} Feuds Apart
             </div>
           </div>
 
-          <div className="sm:pl-5">
-            <div className="text-base font-bold font-mono text-[#0d2824] leading-tight">
-              {metrics
-                ? `${metrics.seatsUsed}/${metrics.totalCapacity}`
-                : `${totalGuests + totalWheelchairs}/${totalCapacity}`}
+          <div className="sm:pl-4">
+            <div className="flex items-baseline gap-1.5 text-base font-bold font-mono text-[#0d2824] leading-tight">
+              <span>
+                {metrics
+                  ? `${metrics.seatsUsed}/${metrics.totalCapacity}`
+                  : `${totalGuests + totalWheelchairs}/${totalCapacity}`}
+              </span>
+              <span className="hidden xl:inline text-[11px] font-normal text-[var(--ink-secondary)]">
+                ({totalGuests}g+{totalWheelchairs}wc)
+              </span>
             </div>
             <div className="text-xs font-medium text-[var(--ink-secondary)]">
               Seat Cost
@@ -289,7 +272,7 @@ function FloorplanWorkspace() {
 
         {/* Instant Search, Export & Primary Chaos CTA */}
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
-          <div className="relative flex-1 sm:w-56 sm:flex-none">
+          <div className="relative flex-1 sm:w-52 sm:flex-none">
             <Search className="h-4 w-4 text-[#6f7772] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={searchInputRef}
@@ -317,7 +300,7 @@ function FloorplanWorkspace() {
             disabled={!activePlan}
             onClick={handleExportCsv}
             aria-label="Export seating plan as CSV"
-            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-40"
+            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-40"
           >
             <Download className="h-4 w-4" />
             <span className="hidden md:inline">CSV</span>
@@ -328,7 +311,7 @@ function FloorplanWorkspace() {
             disabled={!activePlan}
             onClick={() => window.print()}
             aria-label="Print table seating cards"
-            className="tactile-btn hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-40"
+            className="tactile-btn hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-40"
           >
             <Printer className="h-4 w-4" />
             <span className="hidden md:inline">Print</span>
@@ -339,7 +322,7 @@ function FloorplanWorkspace() {
               type="button"
               disabled={isPolling}
               onClick={() => void runSolve()}
-              className="tactile-btn hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-50"
+              className="tactile-btn hidden 2xl:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5 text-[#0d2824]" />
               <span>Re-Solve</span>
@@ -430,9 +413,16 @@ function FloorplanWorkspace() {
           {/* Compact Audit Notes Row */}
           {activeJob && activeJob.explanations.length > 0 && (
             <div className="rounded-xl border border-[var(--border-subtle)] bg-white px-4 py-3">
-              <div className="flex items-center gap-2 text-[13px] font-bold text-[#0d2824] mb-1.5">
-                <Sparkles className="h-4 w-4 text-[#c27d18]" />
-                <span>Solver Audit Notes</span>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center gap-2 text-[13px] font-bold text-[#0d2824]">
+                  <Sparkles className="h-4 w-4 text-[#c27d18]" />
+                  <span>Solver Audit Notes</span>
+                </div>
+                <span className="font-mono text-[11px] text-[var(--ink-secondary)]">
+                  Validate {activeJob.timingsMs.validate}ms → Solve{" "}
+                  {activeJob.timingsMs.solve}ms → Eval{" "}
+                  {activeJob.timingsMs.evaluate}ms
+                </span>
               </div>
               <ul className="space-y-1 text-[13px] text-[var(--ink-secondary)] leading-relaxed">
                 {activeJob.explanations.map((line, i) => (
@@ -494,6 +484,29 @@ function FloorplanWorkspace() {
               onClose={selectedTableId ? handleClearTable : undefined}
               onSwitchToChaos={() => setStudioTab("CHAOS")}
             />
+          ) : !activeJob || activeJob.status !== "SUCCEEDED" ? (
+            <div className="p-5 space-y-3 text-center">
+              <p className="text-[13px] font-semibold text-[#0d2824]">
+                Seat the 400-guest baseline first
+              </p>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                Late-RSVP Chaos repairs require an initial solved seating chart.
+                Run the multi-strategy solver to unlock 1-click chaos presets.
+              </p>
+              <button
+                type="button"
+                disabled={isPolling}
+                onClick={() => void runSolve()}
+                className="tactile-btn w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0d2824] px-4 py-2.5 text-[13px] font-semibold text-[#f6f3ec] hover:bg-[#153933] disabled:opacity-50"
+              >
+                {isPolling ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#e3b65b]" />
+                ) : (
+                  <Play className="h-4 w-4 text-[#e3b65b]" />
+                )}
+                <span>Run Initial Solve ({totalGuests} Guests)</span>
+              </button>
+            </div>
           ) : (
             <div className="p-4 sm:p-5 space-y-4">
               <div>
@@ -511,7 +524,7 @@ function FloorplanWorkspace() {
                   <button
                     key={preset.id}
                     type="button"
-                    disabled={isPolling || !activeJob || activeJob.status !== "SUCCEEDED"}
+                    disabled={isPolling}
                     onClick={() => void handleQuickChaosPreset(preset.id)}
                     className="tactile-btn w-full text-left bg-[#fffdf9] p-3.5 hover:bg-[#fef5e2] disabled:opacity-50"
                   >
@@ -549,24 +562,69 @@ function FloorplanWorkspace() {
                     </span>
                   </div>
 
-                  {disruptionComparison && (
+                  {/* Newly Seated Late Parties (always visible even when existing moves = 0) */}
+                  {newlyAddedParties.length > 0 && (
+                    <div className="space-y-1.5">
+                      {newlyAddedParties.map(({ party, tableId }) => (
+                        <button
+                          key={party.partyId}
+                          type="button"
+                          onClick={() => {
+                            if (tableId) handleSelectTable(tableId);
+                          }}
+                          className="tactile-btn w-full text-left rounded-lg border border-[#a7e2c8] bg-[#e8f7f0] px-3 py-2 text-xs hover:bg-[#d7f1e5]"
+                        >
+                          <div className="flex items-center justify-between gap-2 font-bold text-[#064e3b]">
+                            <span className="truncate">
+                              +NEW · {party.name} ({party.size}g)
+                            </span>
+                            <span className="font-mono shrink-0">
+                              {tableId ? `Seated → ${tableId}` : "Seated"}
+                            </span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {disruptionComparison ? (
                     <div className="rounded-lg border border-[#a7e2c8] bg-[#e8f7f0] px-3.5 py-2.5 text-xs text-[#064e3b] flex items-start gap-2 tabular-nums leading-relaxed">
                       <Flame className="h-4 w-4 text-[#047857] shrink-0 mt-0.5" />
                       <span>
-                        Moved <strong>{disruptionComparison.patchPartiesMoved}</strong>{" "}
-                        part
+                        Moved{" "}
+                        <strong>{disruptionComparison.patchPartiesMoved}</strong>{" "}
+                        existing part
                         {disruptionComparison.patchPartiesMoved === 1
                           ? "y"
                           : "ies"}{" "}
-                        ({disruptionComparison.patchGuestsMoved} guests), saving{" "}
-                        <strong>{disruptionComparison.partiesSaved}</strong>{" "}
-                        parties vs. full re-solve.
+                        ({disruptionComparison.patchGuestsMoved} guests)
+                        {disruptionComparison.partiesSaved !== null ? (
+                          <>
+                            , saving{" "}
+                            <strong>{disruptionComparison.partiesSaved}</strong>{" "}
+                            parties ({disruptionComparison.guestsSaved} guests)
+                            vs. full re-solve.
+                          </>
+                        ) : (
+                          "."
+                        )}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="rounded-lg border border-[#a7e2c8] bg-[#e8f7f0] px-3.5 py-2.5 text-xs text-[#064e3b] flex items-start gap-2 tabular-nums">
+                      <Flame className="h-4 w-4 text-[#047857] shrink-0 mt-0.5" />
+                      <span>
+                        Seated +{lateRsvpDiff.newGuestsSeated} late guest(s)
+                        while moving{" "}
+                        <strong>{lateRsvpDiff.existingPartiesMoved}</strong>{" "}
+                        existing parties ({lateRsvpDiff.existingGuestsMoved}{" "}
+                        guests).
                       </span>
                     </div>
                   )}
 
                   {lateRsvpDiff.moves.length > 0 && (
-                    <div className="space-y-1.5 max-h-48 overflow-y-auto overscroll-contain">
+                    <div className="space-y-1.5 max-h-52 overflow-y-auto overscroll-contain">
                       {lateRsvpDiff.moves.map((move) => {
                         const active = highlightedMovePartyId === move.partyId;
                         return (
@@ -591,6 +649,9 @@ function FloorplanWorkspace() {
                                 {move.fromTableId} → {move.toTableId}
                               </span>
                             </div>
+                            <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
+                              {move.reason}
+                            </p>
                           </button>
                         );
                       })}
@@ -611,38 +672,11 @@ function FloorplanWorkspace() {
         </div>
       </div>
 
-      {/* Print-Only Table Cards Sheet */}
-      {activePlan && (
-        <div className="hidden print:block p-6 space-y-4">
-          <h1 className="text-xl font-bold">
-            {event.name} — Coordinator Seating Cards ({selectedStrategy})
-          </h1>
-          <div className="grid grid-cols-3 gap-3">
-            {printSummaries.map((s) => (
-              <div
-                key={s.table.tableId}
-                className="border border-stone-300 rounded-lg p-2.5 text-xs break-inside-avoid"
-              >
-                <div className="flex justify-between font-bold border-b border-stone-200 pb-1 mb-1">
-                  <span>
-                    {s.table.label} ({s.table.tableId})
-                  </span>
-                  <span>
-                    {s.seatsUsed}/{s.table.capacity}
-                  </span>
-                </div>
-                <ul className="space-y-0.5 text-[11px]">
-                  {s.parties.map((p) => (
-                    <li key={p.partyId}>
-                      • {p.name} ({partySeatCost(p)}s)
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <PrintableTableCards
+        event={event}
+        plan={activePlan}
+        strategy={selectedStrategy}
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   buildWhyThisTableReasons,
   canPinPartyToTable,
   computeDisruptionComparison,
+  computeEventConstraintStats,
   exportSeatingCsv,
 } from "./seatingUtils";
 
@@ -114,5 +115,40 @@ describe("Seam 2: seatingUtils validation, explanations, CSV & disruption math",
     expect(diff.partiesSaved).toBe(2);
     expect(diff.patchGuestsMoved).toBe(4);
     expect(diff.guestsSaved).toBe(5);
+  });
+
+  it("supports Live AWS LATE_RSVP responses where counterfactual BALANCED assignments are absent", () => {
+    const base = { P001: "T01", P002: "T02", P003: "T03" };
+    const patch = { P001: "T01", P002: "T04", P003: "T03", P999: "T05" };
+    const parties = [
+      { ...partiesById.get("P001")!, size: 2 },
+      { ...partiesById.get("P002")!, size: 4 },
+      { ...partiesById.get("P003")!, size: 3 },
+      { ...partiesById.get("P003")!, partyId: "P999", size: 5 },
+    ];
+
+    const diff = computeDisruptionComparison(
+      patch,
+      null,
+      base,
+      parties,
+      new Set(["P999"])
+    );
+    expect(diff.patchPartiesMoved).toBe(1);
+    expect(diff.patchGuestsMoved).toBe(4);
+    expect(diff.fullResolvePartiesMoved).toBeNull();
+    expect(diff.partiesSaved).toBeNull();
+    expect(diff.guestsSaved).toBeNull();
+  });
+
+  it("computes accurate thermal scarcity (180 warm seats vs 229 elder seat cost) and draught elder count", () => {
+    const stats = computeEventConstraintStats(SAMPLE_EVENT_400, balanced);
+    expect(stats.totalGuests).toBe(400);
+    expect(stats.totalWheelchairs).toBe(8);
+    expect(stats.warmSeatsCapacity).toBe(180);
+    expect(stats.elderSeatCost).toBe(229);
+    expect(stats.warmDeficit).toBe(49);
+    expect(stats.totalFeudPairs).toBe(8);
+    expect(stats.eldersInDraughtCount).toBe(1);
   });
 });

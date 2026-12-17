@@ -2,21 +2,23 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Flame, Zap } from "lucide-react";
+import { ArrowRight, Flame, Loader2, Play, Zap } from "lucide-react";
 import { BanquetFloorplan } from "@/components/BanquetFloorplan";
 import { CustomChaosBuilder } from "@/components/CustomChaosBuilder";
 import { useShaadi } from "@/context/ShaadiProvider";
 import { CHAOS_PRESETS } from "@/lib/chaosPresets";
-import { computeDisruptionComparison } from "@/lib/seatingUtils";
 
 export default function SimulatorPage() {
   const {
     event,
     activeJob,
     activePlan,
-    baselineAssignments,
+    addedIdSet,
     lastAddedPartyIds,
+    disruptionComparison,
+    selectedStrategy,
     isPolling,
+    runSolve,
     runRsvpPatch,
   } = useShaadi();
 
@@ -30,33 +32,6 @@ export default function SimulatorPage() {
     setSelectedTableId(null);
   }, [activeJob?.jobId]);
 
-  const addedIdSet = useMemo(
-    () => new Set(lastAddedPartyIds),
-    [lastAddedPartyIds]
-  );
-
-  const disruptionComparison = useMemo(() => {
-    if (
-      !event ||
-      !activeJob ||
-      activeJob.mode !== "LATE_RSVP" ||
-      !baselineAssignments
-    ) {
-      return null;
-    }
-    const patchPlan = activeJob.candidates[activeJob.selectedStrategy];
-    const fullBalanced = activeJob.candidates.BALANCED;
-    if (!patchPlan || !fullBalanced) return null;
-
-    return computeDisruptionComparison(
-      patchPlan.assignments,
-      fullBalanced.assignments,
-      baselineAssignments,
-      event.parties,
-      addedIdSet
-    );
-  }, [event, activeJob, baselineAssignments, addedIdSet]);
-
   const selectedTableParties = useMemo(() => {
     if (!event || !selectedTableId || !activePlan) return [];
     return event.parties.filter(
@@ -64,8 +39,19 @@ export default function SimulatorPage() {
     );
   }, [event, selectedTableId, activePlan]);
 
+  const newlyAddedParties = useMemo(() => {
+    if (!event || addedIdSet.size === 0 || !activePlan) return [];
+    return event.parties
+      .filter((p) => addedIdSet.has(p.partyId))
+      .map((p) => ({
+        party: p,
+        tableId: activePlan.assignments[p.partyId] ?? null,
+      }));
+  }, [event, addedIdSet, activePlan]);
+
   if (!event) return null;
 
+  const totalGuests = event.parties.reduce((s, p) => s + p.size, 0);
   const isPatchReady = Boolean(activeJob && activeJob.status === "SUCCEEDED");
   const lateRsvpDiff =
     activeJob?.mode === "LATE_RSVP" ? activeJob.changeDiff : null;
@@ -75,7 +61,7 @@ export default function SimulatorPage() {
     const preset = CHAOS_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setHighlightedMovePartyId(null);
-    await runRsvpPatch(preset.buildPayload(event, activeJob));
+    await runRsvpPatch(preset.buildPayload(event, activeJob, selectedStrategy));
   };
 
   return (
@@ -99,7 +85,33 @@ export default function SimulatorPage() {
         </Link>
       </div>
 
-      {isPatchReady && activeJob && (
+      {!isPatchReady || !activeJob ? (
+        <div className="p-6 sm:p-10">
+          <div className="max-w-lg mx-auto rounded-xl border border-[var(--border-subtle)] bg-white p-6 text-center space-y-3">
+            <h2 className="text-base font-bold text-[#0d2824]">
+              Run an Initial Solve Before Simulating Chaos
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+              The 400-guest event is currently unseated across{" "}
+              {event.tables.length} tables. Solve the baseline layout first so
+              AWS Step Functions can compute minimal-disruption late-RSVP repairs.
+            </p>
+            <button
+              type="button"
+              disabled={isPolling}
+              onClick={() => void runSolve()}
+              className="tactile-btn inline-flex items-center justify-center gap-2 rounded-lg bg-[#0d2824] px-4 py-2 text-xs sm:text-sm font-semibold text-[#f6f3ec] hover:bg-[#153933] disabled:opacity-50"
+            >
+              {isPolling ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#e3b65b]" />
+              ) : (
+                <Play className="h-4 w-4 text-[#e3b65b]" />
+              )}
+              <span>Run Initial Solve ({totalGuests} Guests)</span>
+            </button>
+          </div>
+        </div>
+      ) : (
         <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           {/* Left: Top-View Hall Locked on Move-Diff Overlay */}
           <div className="xl:col-span-7 space-y-3">
@@ -204,6 +216,30 @@ export default function SimulatorPage() {
                   </span>
                 </div>
 
+                {newlyAddedParties.length > 0 && (
+                  <div className="space-y-1.5">
+                    {newlyAddedParties.map(({ party, tableId }) => (
+                      <button
+                        key={party.partyId}
+                        type="button"
+                        onClick={() => {
+                          if (tableId) setSelectedTableId(tableId);
+                        }}
+                        className="tactile-btn w-full text-left rounded-lg border border-[#a7e2c8] bg-[#e8f7f0] px-3 py-2 text-xs hover:bg-[#d7f1e5]"
+                      >
+                        <div className="flex items-center justify-between gap-2 font-bold text-[#064e3b]">
+                          <span className="truncate">
+                            +NEW · {party.name} ({party.size}g)
+                          </span>
+                          <span className="font-mono shrink-0">
+                            {tableId ? `Seated → ${tableId}` : "Seated"}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[#f8f5ee] text-center text-xs tabular-nums">
                   <div className="p-2.5">
                     <div className="text-[11px] text-[var(--ink-secondary)]">
@@ -242,11 +278,18 @@ export default function SimulatorPage() {
                       {disruptionComparison.patchPartiesMoved === 1
                         ? "y"
                         : "ies"}{" "}
-                      ({disruptionComparison.patchGuestsMoved} guests), saving{" "}
-                      <strong>{disruptionComparison.partiesSaved}</strong>{" "}
-                      parties ({disruptionComparison.guestsSaved} guests) vs. a
-                      full <code>BALANCED</code> solve (
-                      {disruptionComparison.fullResolvePartiesMoved} moves).
+                      ({disruptionComparison.patchGuestsMoved} guests)
+                      {disruptionComparison.partiesSaved !== null ? (
+                        <>
+                          , saving{" "}
+                          <strong>{disruptionComparison.partiesSaved}</strong>{" "}
+                          parties ({disruptionComparison.guestsSaved} guests) vs.
+                          a full <code>BALANCED</code> solve (
+                          {disruptionComparison.fullResolvePartiesMoved} moves).
+                        </>
+                      ) : (
+                        " cleanly without touching unaffected tables."
+                      )}
                     </p>
                   </div>
                 )}

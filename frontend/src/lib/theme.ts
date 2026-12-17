@@ -157,7 +157,9 @@ export interface TableOccupancySummary {
   seatsUsed: number;
   dominantGroup: string | null;
   hasPinned: boolean;
+  hasVip: boolean;
   hasFeudMember: boolean;
+  hasElderInDraught: boolean;
 }
 
 export function buildTableSummaries(
@@ -184,6 +186,7 @@ export function buildTableSummaries(
     let eldersCount = 0;
     let seatsUsed = 0;
     let hasPinned = false;
+    let hasVip = false;
     let hasFeudMember = false;
     const groupWeights = new Map<string, number>();
 
@@ -193,6 +196,7 @@ export function buildTableSummaries(
       eldersCount += p.elders;
       seatsUsed += partySeatCost(p);
       if (p.pinnedTableId === t.tableId) hasPinned = true;
+      if (p.vip) hasVip = true;
       if (p.mustAvoid.length > 0) hasFeudMember = true;
       groupWeights.set(p.group, (groupWeights.get(p.group) ?? 0) + p.size);
     }
@@ -215,7 +219,10 @@ export function buildTableSummaries(
       seatsUsed,
       dominantGroup,
       hasPinned,
+      hasVip,
       hasFeudMember,
+      hasElderInDraught:
+        eldersCount > 0 && (t.nearDraught || t.zone === "DRAUGHT"),
     });
   }
   return result;

@@ -188,4 +188,75 @@ describe("Seam 1: apiClient + mockSolver lifecycle", () => {
     await expect(loadEventWithAutoSeed(DEFAULT_EVENT_ID)).rejects.toThrow();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("rejects invalid wheelchair counts and self/unknown feud conflicts with 400 VALIDATION_ERROR in mock rsvp-patch", async () => {
+    const initial = await getEventState(DEFAULT_EVENT_ID);
+    const baseJobId = initial.activeJob!.jobId;
+
+    await expect(
+      startRsvpPatchJob(DEFAULT_EVENT_ID, {
+        baseJobId,
+        addedParties: [
+          {
+            partyId: "P950",
+            name: "Invalid Buffer Party",
+            size: 2,
+            elders: 0,
+            wheelchairs: 3,
+            group: "COLLEAGUES",
+            vip: false,
+            mustAvoid: [],
+            pinnedTableId: null,
+          },
+        ],
+      })
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+
+    await expect(
+      startRsvpPatchJob(DEFAULT_EVENT_ID, {
+        baseJobId,
+        newConflicts: [["P001", "P999999"]],
+      })
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+
+    await expect(
+      startRsvpPatchJob(DEFAULT_EVENT_ID, {
+        baseJobId,
+        newConflicts: [["P001", "P001"]],
+      })
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+  });
+
+  it("forwards AbortSignal into live fetchJson inside getJobStatus", async () => {
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCK", "false");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.com");
+
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          eventId: DEFAULT_EVENT_ID,
+          jobId: "job-1",
+          mode: "INITIAL",
+          status: "SUCCEEDED",
+          executionArn: "arn:aws:states:us-east-1:123:execution:x",
+          selectedStrategy: "BALANCED",
+          createdAt: "2026-12-17T12:00:00Z",
+          completedAt: "2026-12-17T12:00:03Z",
+          timingsMs: { validate: 100, solve: 500, evaluate: 100, total: 700 },
+          candidates: {},
+          changeDiff: null,
+          explanations: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const ac = new AbortController();
+    await getJobStatus(DEFAULT_EVENT_ID, "job-1", ac.signal);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.example.com/events/winter-wedding-demo-400/jobs/job-1",
+      expect.objectContaining({ signal: ac.signal })
+    );
+  });
 });

@@ -6,7 +6,11 @@ export interface ChaosPreset {
   title: string;
   subtitle: string;
   badge: string;
-  buildPayload: (event: ShaadiEvent, activeJob: SeatingJob) => RsvpPatchRequest;
+  buildPayload: (
+    event: ShaadiEvent,
+    activeJob: SeatingJob,
+    preferredStrategy?: string
+  ) => RsvpPatchRequest;
 }
 
 export function nextPartyId(event: ShaadiEvent, offset: number = 0): string {
@@ -22,12 +26,13 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
     id: "chacha-late-feud",
     title: "Chacha's +4 Late Guests + Uncle Feud",
     subtitle:
-      "Adds 4 extended-family guests (1 elder) at the last minute plus a newly discovered feud with Bride's Parents.",
+      "Adds 4 extended-family guests (1 elder) at the last minute plus a newly discovered feud with a VIP table.",
     badge: "FAST_LOCAL_PATCH",
     buildPayload: (event, activeJob) => {
       const newId = nextPartyId(event);
       const conflictTarget =
-        event.parties.find((p) => p.partyId === "P004")?.partyId ??
+        event.parties.find((p) => p.vip && p.pinnedTableId)?.partyId ??
+        event.parties.find((p) => p.vip)?.partyId ??
         event.parties[0]?.partyId;
       return {
         baseJobId: activeJob.jobId,
@@ -52,11 +57,11 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
     id: "sudden-wheelchair",
     title: "Sudden Wheelchair Need",
     subtitle:
-      "Upgrades an already-seated non-accessible party to require 1 Wheelchair Buffer (+1 wide-aisle seat).",
-    badge: "Accessibility Relocation",
-    buildPayload: (event, activeJob) => {
+      "Upgrades an already-seated non-accessible party to require 1 Wheelchair Buffer (+1 wide-aisle seat), sparking clean swaps.",
+    badge: "2-Table Swap Proof",
+    buildPayload: (event, activeJob, preferredStrategy) => {
       const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
-      const activePlan = resolveCandidatePlan(activeJob);
+      const activePlan = resolveCandidatePlan(activeJob, preferredStrategy);
       const assignments = activePlan?.assignments ?? {};
 
       const target =
@@ -86,12 +91,12 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
     subtitle:
       "Drops 4 late parties (+16 guests, 1 Wheelchair Buffer) and cross-table feuds to trigger FULL_MIN_DISRUPTION escalation.",
     badge: "Escalation Test",
-    buildPayload: (event, activeJob) => {
+    buildPayload: (event, activeJob, preferredStrategy) => {
       const id1 = nextPartyId(event, 0);
       const id2 = nextPartyId(event, 1);
       const id3 = nextPartyId(event, 2);
       const id4 = nextPartyId(event, 3);
-      const activePlan = resolveCandidatePlan(activeJob);
+      const activePlan = resolveCandidatePlan(activeJob, preferredStrategy);
       const assignments = activePlan?.assignments ?? {};
       const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
 
