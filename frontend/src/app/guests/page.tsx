@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useShaadi } from "@/context/ShaadiProvider";
 import { partySeatCost } from "@/lib/seatingUtils";
-import { GROUP_STYLES, getGroupStyle } from "@/lib/theme";
+import { GROUP_STYLES, getGroupStyle, ZONE_STYLES } from "@/lib/theme";
 
 type QuickFilter =
   | "ALL"
@@ -79,7 +79,7 @@ export default function GuestsPage() {
     { id: "ALL", label: `All (${event.parties.length})` },
     {
       id: "WHEELCHAIRS",
-      label: `Wheelchairs (${event.parties.filter((p) => p.wheelchairs > 0).length})`,
+      label: `Wheelchair Buffers (${event.parties.filter((p) => p.wheelchairs > 0).length})`,
     },
     {
       id: "ELDERS",
@@ -255,20 +255,14 @@ export default function GuestsPage() {
                           {table.tableId}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                            table.zone === "WARM_HEATER"
-                              ? "bg-amber-100 text-amber-900"
-                              : table.zone === "DRAUGHT"
-                              ? "bg-sky-100 text-sky-900"
-                              : "bg-stone-100 text-stone-700"
-                          }`}
+                          className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${ZONE_STYLES[table.zone].badgeClass}`}
                         >
                           {table.zone === "WARM_HEATER" ? (
                             <Flame className="h-2.5 w-2.5" />
                           ) : table.zone === "DRAUGHT" ? (
                             <Snowflake className="h-2.5 w-2.5" />
                           ) : null}
-                          {table.zone.replace(/_/g, " ")}
+                          {ZONE_STYLES[table.zone].label}
                         </span>
                       </div>
                     ) : (
@@ -322,10 +316,51 @@ export default function GuestsPage() {
                 </span>
               </div>
 
+              {(party.vip ||
+                party.elders > 0 ||
+                party.wheelchairs > 0 ||
+                party.pinnedTableId ||
+                party.mustAvoid.length > 0) && (
+                <div className="flex flex-wrap gap-1">
+                  {party.vip && (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                      <Sparkles className="h-2.5 w-2.5" />
+                      VIP
+                    </span>
+                  )}
+                  {party.elders > 0 && (
+                    <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-700">
+                      {party.elders} elder{party.elders > 1 ? "s" : ""}
+                    </span>
+                  )}
+                  {party.wheelchairs > 0 && (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900">
+                      <Accessibility className="h-2.5 w-2.5" />
+                      Wheelchair
+                    </span>
+                  )}
+                  {party.pinnedTableId && (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      <Lock className="h-2.5 w-2.5" />
+                      {party.pinnedTableId}
+                    </span>
+                  )}
+                  {party.mustAvoid.map((id) => (
+                    <span
+                      key={id}
+                      className="inline-flex items-center gap-0.5 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-800"
+                    >
+                      <ShieldAlert className="h-2.5 w-2.5" />
+                      Avoids {partiesById.get(id)?.name ?? id}
+                    </span>
+                  ))}
+                </div>
+              )}
+
               <div className="flex items-center justify-between pt-2 border-t border-stone-100">
                 <span className="font-mono font-semibold text-stone-800">
                   {table
-                    ? `${table.tableId} · ${table.zone.replace(/_/g, " ")}`
+                    ? `${table.tableId} · ${ZONE_STYLES[table.zone].label}`
                     : "Unseated"}
                 </span>
                 {table && (

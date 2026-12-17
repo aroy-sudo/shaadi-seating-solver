@@ -8,7 +8,7 @@ export interface ChaosPreset {
   buildPayload: (event: ShaadiEvent, activeJob: SeatingJob) => RsvpPatchRequest;
 }
 
-function nextPartyId(event: ShaadiEvent, offset: number = 0): string {
+export function nextPartyId(event: ShaadiEvent, offset: number = 0): string {
   const maxNum = event.parties.reduce((max, p) => {
     const match = /^P(\d+)$/.exec(p.partyId);
     return match ? Math.max(max, Number(match[1])) : max;

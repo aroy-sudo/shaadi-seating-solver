@@ -40,10 +40,15 @@ export default function StrategiesPage() {
   if (!event) return null;
 
   const candidates = activeJob ? Object.values(activeJob.candidates) : [];
-  const totalWeight = warmthWeight + familyWeight + vipWeight || 1;
-  const normWarmth = Number((warmthWeight / totalWeight).toFixed(2));
-  const normFamily = Number((familyWeight / totalWeight).toFixed(2));
-  const normVip = Number((1 - normWarmth - normFamily).toFixed(2));
+  const rawTotal = warmthWeight + familyWeight + vipWeight;
+  const normWarmth =
+    rawTotal === 0 ? 0.34 : Number((warmthWeight / rawTotal).toFixed(2));
+  const normFamily =
+    rawTotal === 0 ? 0.33 : Number((familyWeight / rawTotal).toFixed(2));
+  const normVip =
+    rawTotal === 0
+      ? 0.33
+      : Math.max(0, Number((1 - normWarmth - normFamily).toFixed(2)));
 
   const handleSolveWithWeights = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,7 +263,7 @@ export default function StrategiesPage() {
               ) : (
                 <Play className="h-3.5 w-3.5" />
               )}
-              Re-Solve with Custom Weights
+              Fresh Solve with Custom Weights
             </button>
           </form>
 

@@ -32,9 +32,7 @@ function FloorplanWorkspace() {
   );
 
   useEffect(() => {
-    if (tableFromUrl) {
-      setSelectedTableId(tableFromUrl);
-    }
+    setSelectedTableId(tableFromUrl);
   }, [tableFromUrl]);
 
   useEffect(() => {
@@ -166,7 +164,7 @@ function FloorplanWorkspace() {
           )}
         </div>
 
-        <div className="lg:col-span-4 lg:sticky lg:top-[140px]">
+        <div className="lg:col-span-4 lg:sticky lg:top-[175px]">
           <TableInspector
             selectedTableId={selectedTableId}
             onSelectTable={handleSelectTable}

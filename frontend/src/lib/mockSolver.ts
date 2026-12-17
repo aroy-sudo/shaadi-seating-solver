@@ -15,6 +15,7 @@ import {
   type SolverStrategy,
   type Table,
 } from "./contracts";
+import { hasFeudBetween, partySeatCost } from "./seatingUtils";
 
 interface MockJobEntry {
   job: SeatingJob;
@@ -111,9 +112,7 @@ function ensureInitialized() {
   persistStore();
 }
 
-export function seatCost(p: Party): number {
-  return p.size + p.wheelchairs;
-}
+export const seatCost = partySeatCost;
 
 export function computeMetrics(
   event: ShaadiEvent,
@@ -248,9 +247,9 @@ function canPlaceAtTable(
   const members = membersByTable.get(table.tableId);
   if (members) {
     for (const mId of members) {
-      if (party.mustAvoid.includes(mId)) return false;
       const other = partiesById.get(mId);
-      if (other && other.mustAvoid.includes(party.partyId)) return false;
+      if (other && hasFeudBetween(party, other)) return false;
+      if (party.mustAvoid.includes(mId)) return false;
     }
   }
   return true;
@@ -472,7 +471,11 @@ function patchFromBase(
     const existingMembers = membersByTable.get(baseTid) ?? new Set<string>();
     let hasFeudCollision = false;
     for (const mId of existingMembers) {
-      if (party.mustAvoid.includes(mId) || partiesById.get(mId)?.mustAvoid.includes(party.partyId)) {
+      const existingParty = partiesById.get(mId);
+      if (
+        party.mustAvoid.includes(mId) ||
+        (existingParty && hasFeudBetween(party, existingParty))
+      ) {
         hasFeudCollision = true;
         break;
       }
@@ -590,13 +593,90 @@ function patchFromBase(
     }
   }
 
+  const { metrics, hardViolations } = computeMetrics(event, assignments);
+
+  // If local 1-party eviction could not eliminate all hard violations, escalate to a full solve
+  // seeded to preserve as many baseline assignments as possible.
+  if (hardViolations > 0) {
+    const escalated = greedySolve(
+      event,
+      { warmth: 0.4, family: 0.4, vip: 0.2 },
+      "FULL_MIN_DISRUPTION",
+      baseAssignments
+    );
+    if (escalated.hardViolations === 0) {
+      const escDiff = buildChangeDiff(
+        event.parties,
+        escalated.assignments,
+        baseAssignments,
+        addedPartyIds,
+        moveReasons,
+        "Escalated to FULL_MIN_DISRUPTION to satisfy all hard constraints",
+        true
+      );
+      return {
+        plan: {
+          ...escalated,
+          strategy: "FULL_MIN_DISRUPTION",
+        },
+        diff: escDiff,
+      };
+    }
+  }
+
+  const diff = buildChangeDiff(
+    event.parties,
+    assignments,
+    baseAssignments,
+    addedPartyIds,
+    moveReasons,
+    "Adjusted to maintain zero-violation minimal-disruption layout",
+    false
+  );
+  const escalationTriggered = diff.existingPartiesMoved > 4 || hardViolations > 0;
+  const strategy: SolverStrategy = escalationTriggered
+    ? "FULL_MIN_DISRUPTION"
+    : "FAST_LOCAL_PATCH";
+
+  const score = Number(
+    (
+      metrics.eldersInWarmZonePct * 0.4 +
+      metrics.familyCohesionPct * 0.4 +
+      Math.max(0, 100 - diff.existingPartiesMoved * 5) * 0.2
+    ).toFixed(1)
+  );
+
+  return {
+    plan: {
+      strategy,
+      score,
+      hardViolations,
+      metrics,
+      assignments,
+    },
+    diff: {
+      ...diff,
+      escalationTriggered,
+    },
+  };
+}
+
+function buildChangeDiff(
+  parties: Party[],
+  newAssignments: Record<string, string>,
+  baseAssignments: Record<string, string>,
+  addedPartyIds: Set<string>,
+  moveReasons: Map<string, string>,
+  fallbackReason: string,
+  escalationTriggered: boolean
+): ChangeDiff {
   const moves: MoveRecord[] = [];
   let existingGuestsMoved = 0;
   let existingPartiesMoved = 0;
   let newGuestsSeated = 0;
 
-  for (const p of event.parties) {
-    const newTid = assignments[p.partyId];
+  for (const p of parties) {
+    const newTid = newAssignments[p.partyId];
     if (!newTid) continue;
     if (addedPartyIds.has(p.partyId)) {
       newGuestsSeated += p.size;
@@ -612,96 +692,17 @@ function patchFromBase(
         size: p.size,
         fromTableId: oldTid,
         toTableId: newTid,
-        reason:
-          moveReasons.get(p.partyId) ??
-          "Adjusted to maintain zero-violation minimal-disruption layout",
+        reason: moveReasons.get(p.partyId) ?? fallbackReason,
       });
     }
   }
 
-  const { metrics, hardViolations } = computeMetrics(event, assignments);
-
-  // If local 1-party eviction could not eliminate all hard violations, escalate to a full solve
-  // seeded to preserve as many baseline assignments as possible.
-  if (hardViolations > 0) {
-    const escalated = greedySolve(
-      event,
-      { warmth: 0.4, family: 0.4, vip: 0.2 },
-      "FULL_MIN_DISRUPTION",
-      baseAssignments
-    );
-    if (escalated.hardViolations === 0) {
-      const escMoves: MoveRecord[] = [];
-      let escExistingMoved = 0;
-      let escPartiesMoved = 0;
-      let escNewSeated = 0;
-      for (const p of event.parties) {
-        const newTid = escalated.assignments[p.partyId];
-        if (!newTid) continue;
-        if (addedPartyIds.has(p.partyId)) {
-          escNewSeated += p.size;
-          continue;
-        }
-        const oldTid = baseAssignments[p.partyId];
-        if (oldTid && oldTid !== newTid) {
-          escPartiesMoved += 1;
-          escExistingMoved += p.size;
-          escMoves.push({
-            partyId: p.partyId,
-            partyName: p.name,
-            size: p.size,
-            fromTableId: oldTid,
-            toTableId: newTid,
-            reason:
-              moveReasons.get(p.partyId) ??
-              "Escalated to FULL_MIN_DISRUPTION to satisfy all hard constraints",
-          });
-        }
-      }
-      return {
-        plan: {
-          ...escalated,
-          strategy: "FULL_MIN_DISRUPTION",
-        },
-        diff: {
-          newGuestsSeated: escNewSeated,
-          existingGuestsMoved: escExistingMoved,
-          existingPartiesMoved: escPartiesMoved,
-          escalationTriggered: true,
-          moves: escMoves,
-        },
-      };
-    }
-  }
-
-  const escalationTriggered = existingPartiesMoved > 4 || hardViolations > 0;
-  const strategy: SolverStrategy = escalationTriggered
-    ? "FULL_MIN_DISRUPTION"
-    : "FAST_LOCAL_PATCH";
-
-  const score = Number(
-    (
-      metrics.eldersInWarmZonePct * 0.4 +
-      metrics.familyCohesionPct * 0.4 +
-      Math.max(0, 100 - existingPartiesMoved * 5) * 0.2
-    ).toFixed(1)
-  );
-
   return {
-    plan: {
-      strategy,
-      score,
-      hardViolations,
-      metrics,
-      assignments,
-    },
-    diff: {
-      newGuestsSeated,
-      existingGuestsMoved,
-      existingPartiesMoved,
-      escalationTriggered,
-      moves,
-    },
+    newGuestsSeated,
+    existingGuestsMoved,
+    existingPartiesMoved,
+    escalationTriggered,
+    moves,
   };
 }
 
@@ -823,8 +824,10 @@ export async function mockTriggerSolve(
     };
   }
 
-  store.event.activeJobId = jobId;
-  store.event.updatedAt = now;
+  if (finalJob.status === "SUCCEEDED") {
+    store.event.activeJobId = jobId;
+    store.event.updatedAt = now;
+  }
   store.jobs[jobId] = {
     job: runningJob,
     finalJob,
@@ -893,7 +896,7 @@ export async function mockTriggerRsvpPatch(
             "Relocated to wheelchair-accessible wide-aisle table with +1 buffer seat"
           );
         } else if (existing.size !== oldSize) {
-          reasons.set(existing.partyId, "Adjusted seating after headcount change");
+          reasons.set(existing.partyId, "Adjusted seating after guest count change");
         }
       }
     }
@@ -982,7 +985,7 @@ export async function mockTriggerRsvpPatch(
           `Late RSVP patch applied: seated ${diff.newGuestsSeated} new guest(s) while moving only ${diff.existingPartiesMoved} existing part${diff.existingPartiesMoved === 1 ? "y" : "ies"} (${diff.existingGuestsMoved} guests).`,
           diff.escalationTriggered
             ? "Escalated from FAST_LOCAL_PATCH to FULL_MIN_DISRUPTION to guarantee 0 hard constraint violations."
-            : "Resolved via FAST_LOCAL_PATCH without triggering full-hall re-solve escalation.",
+            : "Resolved via FAST_LOCAL_PATCH without triggering full-hall escalation.",
           `Wheelchair compliance: ${patchPlan.metrics.wheelchairCompliancePct}% · Feud separation: ${patchPlan.metrics.feudsSeparatedPct}% · Elders in warm zone: ${patchPlan.metrics.eldersInWarmZonePct}%.`,
         ],
     errorMessage: patchFailed

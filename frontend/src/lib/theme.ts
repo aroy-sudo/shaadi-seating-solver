@@ -1,4 +1,23 @@
-import type { Party, SolverStrategy, Table } from "./contracts";
+import type { Party, SolverStrategy, Table, TableZone } from "./contracts";
+import { partySeatCost } from "./seatingUtils";
+
+export const ZONE_STYLES: Record<
+  TableZone,
+  { label: string; badgeClass: string }
+> = {
+  WARM_HEATER: {
+    label: "WARM HEATER",
+    badgeClass: "bg-amber-100 text-amber-900",
+  },
+  NEUTRAL: {
+    label: "NEUTRAL",
+    badgeClass: "bg-stone-100 text-stone-700",
+  },
+  DRAUGHT: {
+    label: "DRAUGHT",
+    badgeClass: "bg-sky-100 text-sky-900",
+  },
+};
 
 export interface GroupStyle {
   label: string;
@@ -163,7 +182,7 @@ export function buildTableSummaries(
       guestsCount += p.size;
       wheelchairsCount += p.wheelchairs;
       eldersCount += p.elders;
-      seatsUsed += p.size + p.wheelchairs;
+      seatsUsed += partySeatCost(p);
       if (p.pinnedTableId === t.tableId) hasPinned = true;
       if (p.mustAvoid.length > 0) hasFeudMember = true;
       groupWeights.set(p.group, (groupWeights.get(p.group) ?? 0) + p.size);

@@ -18,6 +18,10 @@ export function partySeatCost(party: Party): number {
   return party.size + party.wheelchairs;
 }
 
+export function hasFeudBetween(a: Party, b: Party): boolean {
+  return a.mustAvoid.includes(b.partyId) || b.mustAvoid.includes(a.partyId);
+}
+
 export function canPinPartyToTable(
   party: Party,
   targetTable: Table,
@@ -38,10 +42,7 @@ export function canPinPartyToTable(
   );
 
   for (const other of othersAtTable) {
-    if (
-      party.mustAvoid.includes(other.partyId) ||
-      other.mustAvoid.includes(party.partyId)
-    ) {
+    if (hasFeudBetween(party, other)) {
       return {
         valid: false,
         reason: `Feud conflict with ${other.name}`,

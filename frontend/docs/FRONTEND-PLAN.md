@@ -56,5 +56,5 @@ Locked specification for **Role 3: Frontend & Demo Lead** (`frontend/` on `feat/
 - Domain Glossary: [`frontend/GLOSSARY.md`](../GLOSSARY.md)
 - ADRs: `frontend/docs/adr/0001`–`0003`
 - Mandatory verification before finishing implementation:
-  - `cd frontend && npx tsc --noEmit && npm run build`
+  - `cd frontend && npm test && npx tsc --noEmit && npm run build` (Vitest unit/seam suite across `apiClient.test.ts`, `seatingUtils.test.ts`, and `chaosPresets.test.ts` + TypeScript + Next.js production build)
   - `python3 contracts/validate_contracts.py` (read-only contract verification)

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Accessibility,
   Flame,
@@ -73,6 +73,7 @@ export function BanquetFloorplan({
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(
     null
   );
+  const didPanRef = useRef(false);
 
   const tablesById = useMemo(
     () => new Map(event.tables.map((t) => [t.tableId, t])),
@@ -148,17 +149,12 @@ export function BanquetFloorplan({
 
   const vbWidth = event.venue.width / zoom;
   const vbHeight = event.venue.height / zoom;
-  const vbX = Math.max(
-    0,
-    Math.min(event.venue.width - vbWidth, (event.venue.width - vbWidth) / 2 + pan.x)
-  );
-  const vbY = Math.max(
-    0,
-    Math.min(
-      event.venue.height - vbHeight,
-      (event.venue.height - vbHeight) / 2 + pan.y
-    )
-  );
+  const maxPanX = Math.max(0, (event.venue.width - vbWidth) / 2);
+  const maxPanY = Math.max(0, (event.venue.height - vbHeight) / 2);
+  const clampedPanX = Math.max(-maxPanX, Math.min(maxPanX, pan.x));
+  const clampedPanY = Math.max(-maxPanY, Math.min(maxPanY, pan.y));
+  const vbX = (event.venue.width - vbWidth) / 2 + clampedPanX;
+  const vbY = (event.venue.height - vbHeight) / 2 + clampedPanY;
 
   const handleResetView = () => {
     setZoom(1);
@@ -235,21 +231,34 @@ export function BanquetFloorplan({
       {/* Interactive SVG Canvas */}
       <div
         className={`relative w-full bg-[#fcfaf6] select-none ${
-          zoom > 1 ? "cursor-grab active:cursor-grabbing" : ""
+          zoom > 1 ? "cursor-grab active:cursor-grabbing touch-none" : ""
         }`}
         onPointerDown={(e) => {
+          didPanRef.current = false;
           if (zoom <= 1) return;
           setIsDragging(true);
           setDragStart({ x: e.clientX, y: e.clientY });
         }}
         onPointerMove={(e) => {
           if (!isDragging || !dragStart) return;
-          const dx = (dragStart.x - e.clientX) / zoom;
-          const dy = (dragStart.y - e.clientY) / zoom;
-          setPan((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+          const rawDx = e.clientX - dragStart.x;
+          const rawDy = e.clientY - dragStart.y;
+          if (Math.hypot(rawDx, rawDy) > 4) {
+            didPanRef.current = true;
+          }
+          const dx = -rawDx / zoom;
+          const dy = -rawDy / zoom;
+          setPan((prev) => ({
+            x: Math.max(-maxPanX, Math.min(maxPanX, prev.x + dx)),
+            y: Math.max(-maxPanY, Math.min(maxPanY, prev.y + dy)),
+          }));
           setDragStart({ x: e.clientX, y: e.clientY });
         }}
         onPointerUp={() => {
+          setIsDragging(false);
+          setDragStart(null);
+        }}
+        onPointerCancel={() => {
           setIsDragging(false);
           setDragStart(null);
         }}
@@ -538,7 +547,10 @@ export function BanquetFloorplan({
               <g
                 key={table.tableId}
                 transform={`translate(${table.x}, ${table.y})`}
-                onClick={() => onSelectTable(table.tableId)}
+                onClick={() => {
+                  if (didPanRef.current) return;
+                  onSelectTable(table.tableId);
+                }}
                 onMouseEnter={() => setHoveredTableId(table.tableId)}
                 onMouseLeave={() => setHoveredTableId(null)}
                 className="cursor-pointer"
@@ -552,14 +564,46 @@ export function BanquetFloorplan({
                   }
                 }}
               >
-                {/* Selection / Move Diff Halo */}
-                {(isSelected || isHovered || (lens === "FEUDS_MOVES" && isMovedTo)) && (
+                {/* Selection / Move Diff Pulse Halo */}
+                {lens === "FEUDS_MOVES" && isMovedTo && (
                   <circle
                     cx="0"
                     cy="0"
                     r="42"
                     fill="none"
-                    stroke={isSelected ? "#1c1917" : isMovedTo ? "#047857" : "#d97706"}
+                    stroke="#047857"
+                    strokeWidth="2"
+                    opacity="0.5"
+                  >
+                    <animate
+                      attributeName="r"
+                      values="36;48;36"
+                      dur="1.8s"
+                      repeatCount="indefinite"
+                    />
+                    <animate
+                      attributeName="opacity"
+                      values="0.85;0.1;0.85"
+                      dur="1.8s"
+                      repeatCount="indefinite"
+                    />
+                  </circle>
+                )}
+                {(isSelected ||
+                  isHovered ||
+                  (lens === "FEUDS_MOVES" && (isMovedTo || isMovedFrom))) && (
+                  <circle
+                    cx="0"
+                    cy="0"
+                    r="42"
+                    fill="none"
+                    stroke={
+                      isSelected
+                        ? "#1c1917"
+                        : isMovedTo
+                        ? "#047857"
+                        : "#d97706"
+                    }
                     strokeWidth={isSelected ? "2.5" : "1.8"}
                     strokeDasharray={isSelected ? undefined : "4 3"}
                   />

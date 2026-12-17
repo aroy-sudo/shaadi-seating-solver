@@ -101,6 +101,11 @@ describe("Seam 1: apiClient + mockSolver lifecycle", () => {
 
     expect(failedJob.status).toBe("FAILED");
     expect(failedJob.errorMessage).toBeTruthy();
+
+    // Verify event activeJobId remains on the prior SUCCEEDED baseline job
+    const afterFailed = await getEventState(DEFAULT_EVENT_ID);
+    expect(afterFailed.activeJob?.jobId).toBe(baseJobId);
+    expect(afterFailed.activeJob?.status).toBe("SUCCEEDED");
   });
 
   it("persists mock mutations in sessionStorage across in-memory cache resets", async () => {

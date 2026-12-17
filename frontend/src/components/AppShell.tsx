@@ -52,7 +52,7 @@ const DEMO_STEPS = [
     title: "Trigger Late-RSVP Chaos",
     href: "/simulator",
     detail:
-      "Click a 1-click disaster preset (e.g. Chacha's +4 Guests + Feud) and watch minimal-disruption patching vs. full re-solve.",
+      "Click a 1-click disaster preset (e.g. Chacha's +4 Guests + Feud) and watch minimal-disruption patching vs. a full BALANCED solve.",
   },
   {
     step: "4",
@@ -224,7 +224,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             {/* Telemetry Popover */}
             {showTelemetry && (
-              <div className="absolute right-0 top-11 z-50 w-80 sm:w-96 rounded-xl border border-stone-200 bg-white p-4 shadow-xl text-xs">
+              <div className="absolute right-0 top-11 z-50 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-xl border border-stone-200 bg-white p-4 shadow-xl text-xs">
                 <div className="flex items-center justify-between mb-2">
                   <span className="font-semibold text-stone-900">
                     AWS Step Functions Execution
@@ -322,7 +322,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             {/* Judge Demo Guide Popover */}
             {showDemoGuide && (
-              <div className="absolute right-0 top-11 z-50 w-80 sm:w-96 rounded-xl border border-stone-200 bg-white p-4 shadow-xl text-xs">
+              <div className="absolute right-0 top-11 z-50 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-xl border border-stone-200 bg-white p-4 shadow-xl text-xs">
                 <div className="flex items-center justify-between mb-2.5">
                   <span className="font-semibold text-stone-900">
                     Judge Demo Walkthrough (&lt;3 min)
@@ -452,8 +452,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <main className="flex-1 mx-auto w-full max-w-[1600px] px-3 sm:px-6 py-4 space-y-4">
-        {/* Global Error / FAILED Job Banner */}
-        {error && (
+        {/* Global Error / Persistent FAILED Job Recovery Banner */}
+        {(error || activeJob?.status === "FAILED") && (
           <div
             role="alert"
             className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs sm:text-sm text-rose-900 flex flex-wrap items-center justify-between gap-3"
@@ -461,11 +461,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="h-4.5 w-4.5 text-rose-700 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold">Solver Constraint / Request Error</p>
-                <p className="text-rose-800">{error}</p>
+                <p className="font-semibold">
+                  {activeJob?.status === "FAILED"
+                    ? "Solver Job Failed (FAILED)"
+                    : "Solver Constraint / Request Error"}
+                </p>
+                <p className="text-rose-800">
+                  {error ??
+                    activeJob?.errorMessage ??
+                    "Unable to satisfy all hard seating constraints."}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isPolling}
+                onClick={() => void runSolve()}
+                className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-900 hover:bg-rose-100 disabled:opacity-50"
+              >
+                Retry Solve
+              </button>
               <button
                 type="button"
                 onClick={() => void resetDemo()}
@@ -473,13 +489,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 Reset Demo
               </button>
-              <button
-                type="button"
-                onClick={clearError}
-                className="rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
-              >
-                Dismiss
-              </button>
+              {error && activeJob?.status !== "FAILED" && (
+                <button
+                  type="button"
+                  onClick={clearError}
+                  className="rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
+                >
+                  Dismiss
+                </button>
+              )}
             </div>
           </div>
         )}

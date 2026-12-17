@@ -20,6 +20,7 @@ import {
 import {
   buildTableSummaries,
   getGroupStyle,
+  ZONE_STYLES,
   type TableOccupancySummary,
 } from "@/lib/theme";
 
@@ -54,12 +55,12 @@ export function TableInspector({
   const summary = selectedTableId ? summaries.get(selectedTableId) : null;
 
   const handlePinChange = async (partyId: string, pinnedTableId: string | null) => {
-    if (!activeJob) return;
-    await runRsvpPatch({
+    if (!activeJob || activeJob.status !== "SUCCEEDED") return;
+    const result = await runRsvpPatch({
       baseJobId: activeJob.jobId,
       updatedParties: [{ partyId, pinnedTableId }],
     });
-    if (pinnedTableId) {
+    if (result?.status === "SUCCEEDED" && pinnedTableId) {
       onSelectTable(pinnedTableId);
     }
   };
@@ -155,20 +156,14 @@ export function TableInspector({
         {/* Table Attributes */}
         <div className="flex flex-wrap gap-1.5 text-[11px]">
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${
-              table.zone === "WARM_HEATER"
-                ? "bg-amber-100 text-amber-900"
-                : table.zone === "DRAUGHT"
-                ? "bg-sky-100 text-sky-900"
-                : "bg-stone-200/70 text-stone-700"
-            }`}
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${ZONE_STYLES[table.zone].badgeClass}`}
           >
             {table.zone === "WARM_HEATER" ? (
               <Flame className="h-3 w-3" />
             ) : table.zone === "DRAUGHT" ? (
               <Snowflake className="h-3 w-3" />
             ) : null}
-            {table.zone.replace(/_/g, " ")} · Warmth {table.warmthScore}
+            {ZONE_STYLES[table.zone].label} · Warmth {table.warmthScore}
           </span>
 
           {table.wheelchairAccessible && (
@@ -270,7 +265,7 @@ export function TableInspector({
                 </ul>
 
                 {/* Pre-validated Pin / Unpin via rsvp-patch */}
-                {activeJob && (
+                {activeJob?.status === "SUCCEEDED" && (
                   <div className="pt-2 border-t border-stone-200/80 flex flex-wrap items-center gap-1.5">
                     {isPinnedHere ? (
                       <button
@@ -283,17 +278,28 @@ export function TableInspector({
                         Unpin from {table.tableId}
                       </button>
                     ) : (
-                      <button
-                        type="button"
-                        disabled={isPolling}
-                        onClick={() =>
-                          void handlePinChange(party.partyId, table.tableId)
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-                      >
-                        <Lock className="h-3 w-3" />
-                        Pin to {table.tableId}
-                      </button>
+                      (() => {
+                        const selfPinCheck = canPinPartyToTable(
+                          party,
+                          table,
+                          event.parties,
+                          activePlan?.assignments ?? {}
+                        );
+                        return (
+                          <button
+                            type="button"
+                            disabled={isPolling || !selfPinCheck.valid}
+                            title={selfPinCheck.reason}
+                            onClick={() =>
+                              void handlePinChange(party.partyId, table.tableId)
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            <Lock className="h-3 w-3" />
+                            Pin to {table.tableId}
+                          </button>
+                        );
+                      })()
                     )}
 
                     <select

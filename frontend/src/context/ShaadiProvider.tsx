@@ -31,6 +31,7 @@ export interface ShaadiContextValue {
   activeJob: SeatingJob | null;
   lastJob: SeatingJob | null;
   baselineAssignments: Record<string, string> | null;
+  lastAddedPartyIds: string[];
   selectedStrategy: string;
   activePlan: CandidatePlan | null;
   isBooting: boolean;
@@ -47,6 +48,49 @@ export interface ShaadiContextValue {
 }
 
 const ShaadiContext = createContext<ShaadiContextValue | null>(null);
+const SIM_BASELINE_KEY = "shaadi-sim-baseline-v1";
+
+function readSimBaseline(): {
+  baselineAssignments: Record<string, string> | null;
+  lastAddedPartyIds: string[];
+} {
+  if (typeof window === "undefined") {
+    return { baselineAssignments: null, lastAddedPartyIds: [] };
+  }
+  try {
+    const raw = window.sessionStorage?.getItem(SIM_BASELINE_KEY);
+    if (!raw) return { baselineAssignments: null, lastAddedPartyIds: [] };
+    const parsed = JSON.parse(raw) as {
+      baselineAssignments?: Record<string, string> | null;
+      lastAddedPartyIds?: string[];
+    };
+    return {
+      baselineAssignments: parsed.baselineAssignments ?? null,
+      lastAddedPartyIds: parsed.lastAddedPartyIds ?? [],
+    };
+  } catch {
+    return { baselineAssignments: null, lastAddedPartyIds: [] };
+  }
+}
+
+function writeSimBaseline(
+  baselineAssignments: Record<string, string> | null,
+  lastAddedPartyIds: string[]
+) {
+  if (typeof window === "undefined") return;
+  try {
+    if (!baselineAssignments) {
+      window.sessionStorage?.removeItem(SIM_BASELINE_KEY);
+      return;
+    }
+    window.sessionStorage?.setItem(
+      SIM_BASELINE_KEY,
+      JSON.stringify({ baselineAssignments, lastAddedPartyIds })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function pickDefaultStrategy(job: SeatingJob | null): string {
   if (!job) return "BALANCED";
@@ -62,6 +106,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
   const [activeJob, setActiveJob] = useState<SeatingJob | null>(null);
   const [lastJob, setLastJob] = useState<SeatingJob | null>(null);
   const [baselineAssignments, setBaselineAssignments] = useState<Record<string, string> | null>(null);
+  const [lastAddedPartyIds, setLastAddedPartyIds] = useState<string[]>([]);
   const [selectedStrategy, setSelectedStrategy] = useState<string>("BALANCED");
   const [isBooting, setIsBooting] = useState<boolean>(true);
   const [isPolling, setIsPolling] = useState<boolean>(false);
@@ -74,21 +119,53 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await loadEventWithAutoSeed(DEFAULT_EVENT_ID);
       setEvent(data.event);
-      setActiveJob(data.activeJob);
-      if (data.activeJob) {
-        setLastJob(data.activeJob);
+      let resolvedJob = data.activeJob;
+
+      if (resolvedJob?.status === "RUNNING") {
+        setIsPolling(true);
+        setPollingMessage(
+          `Resuming Step Functions job ${resolvedJob.jobId.slice(-8)}...`
+        );
+        resolvedJob = await pollJobUntilDone(
+          data.event.eventId,
+          resolvedJob.jobId,
+          (tick) => {
+            if (tick.status === "RUNNING") {
+              setPollingMessage(
+                `Step Functions ${tick.jobId.slice(-8)} RUNNING — polling every 1.5s...`
+              );
+            }
+          }
+        );
+        const refreshedAfterPoll = await getEventState(data.event.eventId);
+        setEvent(refreshedAfterPoll.event);
+        resolvedJob = refreshedAfterPoll.activeJob ?? resolvedJob;
+      }
+
+      setActiveJob(resolvedJob);
+      if (resolvedJob) {
+        setLastJob(resolvedJob);
+        if (resolvedJob.status === "FAILED") {
+          setError(
+            resolvedJob.errorMessage ??
+              "Active solver job failed to satisfy hard constraints."
+          );
+        }
         setSelectedStrategy((prev) =>
-          data.activeJob?.candidates[prev]
-            ? prev
-            : pickDefaultStrategy(data.activeJob)
+          resolvedJob?.candidates[prev] ? prev : pickDefaultStrategy(resolvedJob)
         );
       }
+      const savedBaseline = readSimBaseline();
+      setBaselineAssignments(savedBaseline.baselineAssignments);
+      setLastAddedPartyIds(savedBaseline.lastAddedPartyIds);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load wedding event state."
       );
     } finally {
       setIsBooting(false);
+      setIsPolling(false);
+      setPollingMessage(null);
     }
   }, []);
 
@@ -106,6 +183,8 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       setActiveJob(null);
       setLastJob(null);
       setBaselineAssignments(null);
+      setLastAddedPartyIds([]);
+      writeSimBaseline(null, []);
       setSelectedStrategy("BALANCED");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to reset demo event.");
@@ -140,6 +219,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
 
         setLastJob(finalJob);
         if (finalJob.status === "FAILED") {
+          setActiveJob(finalJob);
           setError(
             finalJob.errorMessage ?? "Solver job failed to satisfy hard constraints."
           );
@@ -151,6 +231,8 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
         const resolvedJob = refreshed.activeJob ?? finalJob;
         setActiveJob(resolvedJob);
         setBaselineAssignments(null);
+        setLastAddedPartyIds([]);
+        writeSimBaseline(null, []);
         setSelectedStrategy(pickDefaultStrategy(resolvedJob));
         return resolvedJob;
       } catch (err) {
@@ -205,8 +287,11 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
         setEvent(refreshed.event);
         const resolvedJob = refreshed.activeJob ?? finalJob;
         setActiveJob(resolvedJob);
+        const nextAdded = (payload.addedParties ?? []).map((p) => p.partyId);
         if (snapshotBase) {
           setBaselineAssignments(snapshotBase);
+          setLastAddedPartyIds(nextAdded);
+          writeSimBaseline(snapshotBase, nextAdded);
         }
         setSelectedStrategy(pickDefaultStrategy(resolvedJob));
         return resolvedJob;
@@ -237,6 +322,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       activeJob,
       lastJob,
       baselineAssignments,
+      lastAddedPartyIds,
       selectedStrategy,
       activePlan,
       isBooting,
@@ -256,6 +342,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       activeJob,
       lastJob,
       baselineAssignments,
+      lastAddedPartyIds,
       selectedStrategy,
       activePlan,
       isBooting,

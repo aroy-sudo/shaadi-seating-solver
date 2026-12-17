@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { BanquetFloorplan } from "@/components/BanquetFloorplan";
 import { useShaadi } from "@/context/ShaadiProvider";
-import { CHAOS_PRESETS } from "@/lib/chaosPresets";
+import { CHAOS_PRESETS, nextPartyId } from "@/lib/chaosPresets";
 import type { RsvpPatchRequest } from "@/lib/contracts";
 import { computeDisruptionComparison } from "@/lib/seatingUtils";
 import { GROUP_STYLES } from "@/lib/theme";
@@ -28,6 +28,7 @@ export default function SimulatorPage() {
     activeJob,
     activePlan,
     baselineAssignments,
+    lastAddedPartyIds,
     isPolling,
     runSolve,
     runRsvpPatch,
@@ -56,17 +57,10 @@ export default function SimulatorPage() {
   const [feudA, setFeudA] = useState("P004");
   const [feudB, setFeudB] = useState("P018");
 
-  const addedIdSet = useMemo(() => {
-    if (!event) return new Set<string>();
-    return new Set(
-      event.parties
-        .filter((p) => {
-          const num = Number(p.partyId.replace(/^P/, ""));
-          return !Number.isNaN(num) && num > 105;
-        })
-        .map((p) => p.partyId)
-    );
-  }, [event]);
+  const addedIdSet = useMemo(
+    () => new Set(lastAddedPartyIds),
+    [lastAddedPartyIds]
+  );
 
   const disruptionComparison = useMemo(() => {
     if (
@@ -93,7 +87,7 @@ export default function SimulatorPage() {
   if (!event) return null;
 
   const handlePreset = async (presetId: string) => {
-    if (!activeJob) return;
+    if (!activeJob || activeJob.status !== "SUCCEEDED") return;
     const preset = CHAOS_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     const payload = preset.buildPayload(event, activeJob);
@@ -103,20 +97,16 @@ export default function SimulatorPage() {
 
   const handleCustomSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeJob) return;
+    if (!activeJob || activeJob.status !== "SUCCEEDED") return;
 
     let payload: RsvpPatchRequest = { baseJobId: activeJob.jobId };
 
     if (builderTab === "ADD_PARTY") {
-      const maxNum = event.parties.reduce((max, p) => {
-        const m = /^P(\d+)$/.exec(p.partyId);
-        return m ? Math.max(max, Number(m[1])) : max;
-      }, 105);
       payload = {
         baseJobId: activeJob.jobId,
         addedParties: [
           {
-            partyId: `P${maxNum + 1}`,
+            partyId: nextPartyId(event),
             name: newName.trim() || "Late Guest Party",
             size: Math.max(1, Math.min(10, newSize)),
             elders: Math.max(0, Math.min(newSize, newElders)),
@@ -173,7 +163,7 @@ export default function SimulatorPage() {
         </Link>
       </div>
 
-      {!activeJob ? (
+      {!activeJob || activeJob.status !== "SUCCEEDED" ? (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-6 text-center space-y-3">
           <AlertCircle className="h-6 w-6 text-amber-700 mx-auto" />
           <p className="text-sm font-semibold text-amber-950">
@@ -408,7 +398,7 @@ export default function SimulatorPage() {
                     </div>
                     <div>
                       <label className="block text-[11px] font-medium text-stone-600 mb-1">
-                        Wheelchairs
+                        Wheelchair Buffers (+1 seat each)
                       </label>
                       <input
                         type="number"
@@ -518,7 +508,7 @@ export default function SimulatorPage() {
                   </div>
                 </div>
 
-                {/* Minimal Disruption vs Full Re-solve Proof */}
+                {/* Minimal Disruption vs Full Solve Proof */}
                 {disruptionComparison && (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs text-emerald-950 flex items-start gap-2">
                     <Flame className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
@@ -530,7 +520,7 @@ export default function SimulatorPage() {
                       ({disruptionComparison.patchGuestsMoved} guests), saving{" "}
                       <strong>{disruptionComparison.partiesSaved}</strong>{" "}
                       parties ({disruptionComparison.guestsSaved} guests) vs. a
-                      full <code>BALANCED</code> re-solve (
+                      full <code>BALANCED</code> solve (
                       {disruptionComparison.fullResolvePartiesMoved} moves).
                     </p>
                   </div>
