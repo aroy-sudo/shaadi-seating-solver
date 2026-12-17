@@ -1,0 +1,1751 @@
+{
+  "eventId": "winter-wedding-demo-400",
+  "name": "Rohan & Meera's Winter Wedding",
+  "venue": {
+    "width": 1200,
+    "height": 800,
+    "stage": {
+      "x": 350,
+      "y": 30,
+      "width": 500,
+      "height": 95,
+      "label": "Mandap & Stage"
+    },
+    "heaters": [
+      {
+        "heaterId": "H1",
+        "label": "North-West Patio Heater",
+        "x": 240,
+        "y": 235,
+        "radius": 165
+      },
+      {
+        "heaterId": "H2",
+        "label": "Center-Left Patio Heater",
+        "x": 480,
+        "y": 235,
+        "radius": 165
+      },
+      {
+        "heaterId": "H3",
+        "label": "Center-Right Patio Heater",
+        "x": 720,
+        "y": 235,
+        "radius": 165
+      },
+      {
+        "heaterId": "H4",
+        "label": "North-East Patio Heater",
+        "x": 960,
+        "y": 235,
+        "radius": 165
+      }
+    ],
+    "draughtZones": [
+      {
+        "zoneId": "DZ1",
+        "label": "West Entrance Cold Draught",
+        "x": 40,
+        "y": 615,
+        "width": 370,
+        "height": 155
+      },
+      {
+        "zoneId": "DZ2",
+        "label": "East Entrance Cold Draught",
+        "x": 790,
+        "y": 615,
+        "width": 370,
+        "height": 155
+      }
+    ]
+  },
+  "tables": [
+    {
+      "tableId": "T01",
+      "label": "Table 1",
+      "x": 120,
+      "y": 190,
+      "capacity": 10,
+      "warmthScore": 79,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T02",
+      "label": "Table 2",
+      "x": 240,
+      "y": 190,
+      "capacity": 10,
+      "warmthScore": 93,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T03",
+      "label": "Table 3",
+      "x": 360,
+      "y": 190,
+      "capacity": 10,
+      "warmthScore": 79,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T04",
+      "label": "Table 4",
+      "x": 480,
+      "y": 190,
+      "capacity": 10,
+      "warmthScore": 93,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T05",
+      "label": "Table 5",
+      "x": 600,
+      "y": 190,
+      "capacity": 10,
+      "warmthScore": 79,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T06",
+      "label": "Table 6",
+      "x": 720,
+      "y": 190,
+      "capacity": 10,
+      "warmthScore": 93,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T07",
+      "label": "Table 7",
+      "x": 840,
+      "y": 190,
+      "capacity": 10,
+      "warmthScore": 79,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T08",
+      "label": "Table 8",
+      "x": 960,
+      "y": 190,
+      "capacity": 10,
+      "warmthScore": 93,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T09",
+      "label": "Table 9",
+      "x": 1080,
+      "y": 190,
+      "capacity": 10,
+      "warmthScore": 79,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T10",
+      "label": "Table 10",
+      "x": 120,
+      "y": 305,
+      "capacity": 10,
+      "warmthScore": 78,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T11",
+      "label": "Table 11",
+      "x": 240,
+      "y": 305,
+      "capacity": 10,
+      "warmthScore": 89,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T12",
+      "label": "Table 12",
+      "x": 360,
+      "y": 305,
+      "capacity": 10,
+      "warmthScore": 78,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T13",
+      "label": "Table 13",
+      "x": 480,
+      "y": 305,
+      "capacity": 10,
+      "warmthScore": 89,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T14",
+      "label": "Table 14",
+      "x": 600,
+      "y": 305,
+      "capacity": 10,
+      "warmthScore": 78,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T15",
+      "label": "Table 15",
+      "x": 720,
+      "y": 305,
+      "capacity": 10,
+      "warmthScore": 89,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T16",
+      "label": "Table 16",
+      "x": 840,
+      "y": 305,
+      "capacity": 10,
+      "warmthScore": 78,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T17",
+      "label": "Table 17",
+      "x": 960,
+      "y": 305,
+      "capacity": 10,
+      "warmthScore": 89,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T18",
+      "label": "Table 18",
+      "x": 1080,
+      "y": 305,
+      "capacity": 10,
+      "warmthScore": 78,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "WARM_HEATER"
+    },
+    {
+      "tableId": "T19",
+      "label": "Table 19",
+      "x": 120,
+      "y": 420,
+      "capacity": 10,
+      "warmthScore": 61,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T20",
+      "label": "Table 20",
+      "x": 240,
+      "y": 420,
+      "capacity": 10,
+      "warmthScore": 65,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T21",
+      "label": "Table 21",
+      "x": 360,
+      "y": 420,
+      "capacity": 10,
+      "warmthScore": 61,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T22",
+      "label": "Table 22",
+      "x": 480,
+      "y": 420,
+      "capacity": 10,
+      "warmthScore": 65,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T23",
+      "label": "Table 23",
+      "x": 600,
+      "y": 420,
+      "capacity": 10,
+      "warmthScore": 61,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T24",
+      "label": "Table 24",
+      "x": 720,
+      "y": 420,
+      "capacity": 10,
+      "warmthScore": 65,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T25",
+      "label": "Table 25",
+      "x": 840,
+      "y": 420,
+      "capacity": 10,
+      "warmthScore": 61,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T26",
+      "label": "Table 26",
+      "x": 960,
+      "y": 420,
+      "capacity": 10,
+      "warmthScore": 65,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T27",
+      "label": "Table 27",
+      "x": 1080,
+      "y": 420,
+      "capacity": 10,
+      "warmthScore": 61,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T28",
+      "label": "Table 28",
+      "x": 120,
+      "y": 535,
+      "capacity": 10,
+      "warmthScore": 49,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T29",
+      "label": "Table 29",
+      "x": 240,
+      "y": 535,
+      "capacity": 10,
+      "warmthScore": 52,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T30",
+      "label": "Table 30",
+      "x": 360,
+      "y": 535,
+      "capacity": 10,
+      "warmthScore": 49,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T31",
+      "label": "Table 31",
+      "x": 480,
+      "y": 535,
+      "capacity": 10,
+      "warmthScore": 52,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T32",
+      "label": "Table 32",
+      "x": 600,
+      "y": 535,
+      "capacity": 10,
+      "warmthScore": 49,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T33",
+      "label": "Table 33",
+      "x": 720,
+      "y": 535,
+      "capacity": 10,
+      "warmthScore": 52,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T34",
+      "label": "Table 34",
+      "x": 840,
+      "y": 535,
+      "capacity": 10,
+      "warmthScore": 49,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T35",
+      "label": "Table 35",
+      "x": 960,
+      "y": 535,
+      "capacity": 10,
+      "warmthScore": 52,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T36",
+      "label": "Table 36",
+      "x": 1080,
+      "y": 535,
+      "capacity": 10,
+      "warmthScore": 49,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T37",
+      "label": "Table 37",
+      "x": 120,
+      "y": 650,
+      "capacity": 10,
+      "warmthScore": 23,
+      "nearDraught": true,
+      "wheelchairAccessible": true,
+      "zone": "DRAUGHT"
+    },
+    {
+      "tableId": "T38",
+      "label": "Table 38",
+      "x": 240,
+      "y": 650,
+      "capacity": 10,
+      "warmthScore": 23,
+      "nearDraught": true,
+      "wheelchairAccessible": false,
+      "zone": "DRAUGHT"
+    },
+    {
+      "tableId": "T39",
+      "label": "Table 39",
+      "x": 360,
+      "y": 650,
+      "capacity": 10,
+      "warmthScore": 23,
+      "nearDraught": true,
+      "wheelchairAccessible": false,
+      "zone": "DRAUGHT"
+    },
+    {
+      "tableId": "T40",
+      "label": "Table 40",
+      "x": 480,
+      "y": 650,
+      "capacity": 10,
+      "warmthScore": 39,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T41",
+      "label": "Table 41",
+      "x": 600,
+      "y": 650,
+      "capacity": 10,
+      "warmthScore": 37,
+      "nearDraught": false,
+      "wheelchairAccessible": true,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T42",
+      "label": "Table 42",
+      "x": 720,
+      "y": 650,
+      "capacity": 10,
+      "warmthScore": 39,
+      "nearDraught": false,
+      "wheelchairAccessible": false,
+      "zone": "NEUTRAL"
+    },
+    {
+      "tableId": "T43",
+      "label": "Table 43",
+      "x": 840,
+      "y": 650,
+      "capacity": 10,
+      "warmthScore": 23,
+      "nearDraught": true,
+      "wheelchairAccessible": false,
+      "zone": "DRAUGHT"
+    },
+    {
+      "tableId": "T44",
+      "label": "Table 44",
+      "x": 960,
+      "y": 650,
+      "capacity": 10,
+      "warmthScore": 23,
+      "nearDraught": true,
+      "wheelchairAccessible": false,
+      "zone": "DRAUGHT"
+    },
+    {
+      "tableId": "T45",
+      "label": "Table 45",
+      "x": 1080,
+      "y": 650,
+      "capacity": 10,
+      "warmthScore": 23,
+      "nearDraught": true,
+      "wheelchairAccessible": true,
+      "zone": "DRAUGHT"
+    }
+  ],
+  "parties": [
+    {
+      "partyId": "P001",
+      "name": "Dada & Dadi (Groom)",
+      "size": 2,
+      "elders": 2,
+      "wheelchairs": 1,
+      "group": "VIP_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": "T05"
+    },
+    {
+      "partyId": "P002",
+      "name": "Nana & Nani (Bride)",
+      "size": 2,
+      "elders": 2,
+      "wheelchairs": 1,
+      "group": "VIP_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": "T05"
+    },
+    {
+      "partyId": "P003",
+      "name": "Groom's Parents & Sibling",
+      "size": 5,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "VIP_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": "T04"
+    },
+    {
+      "partyId": "P004",
+      "name": "Bride's Parents & Sister",
+      "size": 5,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "VIP_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": "T06"
+    },
+    {
+      "partyId": "P005",
+      "name": "Rajesh Uncle's Family",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": true,
+      "mustAvoid": [
+        "P006"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P006",
+      "name": "Vikram Uncle's Family",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": true,
+      "mustAvoid": [
+        "P005"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P007",
+      "name": "Bade Tauji & Taiji",
+      "size": 4,
+      "elders": 3,
+      "wheelchairs": 1,
+      "group": "GROOM_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P008",
+      "name": "Masi & Mausaji (Delhi)",
+      "size": 5,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "BRIDE_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P009",
+      "name": "Chacha & Chachi (Jaipur)",
+      "size": 4,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": false,
+      "mustAvoid": [
+        "P013"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P010",
+      "name": "Mama & Mami (Lucknow)",
+      "size": 5,
+      "elders": 2,
+      "wheelchairs": 1,
+      "group": "BRIDE_FAMILY",
+      "vip": true,
+      "mustAvoid": [
+        "P016"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P011",
+      "name": "Bua & Fufaji (Chandigarh)",
+      "size": 4,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P012",
+      "name": "Kiran Auntie & Family",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P013",
+      "name": "Suresh Uncle's Household",
+      "size": 6,
+      "elders": 2,
+      "wheelchairs": 1,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [
+        "P009"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P014",
+      "name": "Meenakshi Taiji's Family",
+      "size": 4,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P015",
+      "name": "Harish Kaka & Family",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P016",
+      "name": "Sunita Bua & Cousins",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 1,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [
+        "P010"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P017",
+      "name": "Dadi's Sisters Trio",
+      "size": 3,
+      "elders": 3,
+      "wheelchairs": 0,
+      "group": "VIP_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P018",
+      "name": "Panditji & Temple Elders",
+      "size": 4,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "VIP_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P019",
+      "name": "Bride's IIT Squad",
+      "size": 6,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [
+        "P020"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P020",
+      "name": "Groom's BITS Pilani Crew",
+      "size": 6,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [
+        "P019"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P021",
+      "name": "Groom's Colleagues (Bangalore)",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P022",
+      "name": "Bride's Design Studio Team",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P023",
+      "name": "Rohan's MBA Batchmates",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P024",
+      "name": "Meera's School Besties",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P025",
+      "name": "Anand Uncle's Family",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P026",
+      "name": "Prakash Mama's Household",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 1,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P027",
+      "name": "Kavita Masi & Kids",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P028",
+      "name": "Ramesh Fufaji & Family",
+      "size": 4,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P029",
+      "name": "Nikhil & Priya (Cousins)",
+      "size": 2,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P030",
+      "name": "Aarav & Ananya",
+      "size": 2,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P031",
+      "name": "Devendra Tauji's Family",
+      "size": 4,
+      "elders": 2,
+      "wheelchairs": 1,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P032",
+      "name": "Kapoor Family (Gurgaon)",
+      "size": 3,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [
+        "P035"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P033",
+      "name": "Malhotra Uncle & Aunt",
+      "size": 3,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P034",
+      "name": "Verma Household (Noida)",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P035",
+      "name": "Sharma Cousins (Pune)",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FAMILY",
+      "vip": false,
+      "mustAvoid": [
+        "P032"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P036",
+      "name": "Gupta Ji & Family",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P037",
+      "name": "Mehta Family (Mumbai)",
+      "size": 2,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [
+        "P040"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P038",
+      "name": "Bhatia Cousins",
+      "size": 2,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P039",
+      "name": "Agarwal Household (Kolkata)",
+      "size": 3,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P040",
+      "name": "Joshi Family (Dehradun)",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [
+        "P037"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P041",
+      "name": "Desai & Family (Ahmedabad)",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P042",
+      "name": "Iyer Family (Chennai)",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P043",
+      "name": "Nair & Partner",
+      "size": 2,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P044",
+      "name": "Kulkarni Family",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P045",
+      "name": "Chatterjee Household",
+      "size": 3,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P046",
+      "name": "Rao Family (Hyderabad)",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P047",
+      "name": "Singhania Guests",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "VIP_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P048",
+      "name": "Khanna Family (Amritsar)",
+      "size": 2,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P049",
+      "name": "Bansal Family (Indore)",
+      "size": 3,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [
+        "P052"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P050",
+      "name": "Chopra Cousins",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P051",
+      "name": "Tandon Family",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P052",
+      "name": "Saxena Household",
+      "size": 3,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [
+        "P049"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P053",
+      "name": "Srivastava Family",
+      "size": 3,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P054",
+      "name": "Tiwari Ji & Wife",
+      "size": 2,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P055",
+      "name": "Mishra Family (Varanasi)",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P056",
+      "name": "Patel Friends Group",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P057",
+      "name": "Meera's Hostel Wingmates",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P058",
+      "name": "Rohan's Cricket Buddies",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P059",
+      "name": "Bride's Dance Troupe",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P060",
+      "name": "Groom's Startups Circle",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [
+        "P075"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P061",
+      "name": "Bride's Book Club",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P062",
+      "name": "Sonia & Kabir",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P063",
+      "name": "Arjun & Rhea",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P064",
+      "name": "Siddharth & Tara",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P065",
+      "name": "Neha & Vikramaditya",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P066",
+      "name": "Karan's Family (Shimla)",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P067",
+      "name": "Pooja's Family (Udaipur)",
+      "size": 3,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P068",
+      "name": "Alok & Sunanda",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P069",
+      "name": "Deepak & Shalini",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P070",
+      "name": "Mohan Chacha's Sons",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P071",
+      "name": "Rekha Masi's Daughters",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P072",
+      "name": "Brijesh Uncle & Family",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P073",
+      "name": "Usha Auntie & Family",
+      "size": 4,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P074",
+      "name": "Sandeep & Family",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P075",
+      "name": "Gaurav & Megha",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [
+        "P060"
+      ],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P076",
+      "name": "Tanvi & Friends",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P077",
+      "name": "Nitin & Family",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P078",
+      "name": "Ritu & Sanjay",
+      "size": 2,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P079",
+      "name": "Vivek & Anjali",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P080",
+      "name": "Pankaj Uncle's Guests",
+      "size": 3,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P081",
+      "name": "Seema Masi's In-Laws",
+      "size": 2,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P082",
+      "name": "Ashok Mama's Family",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P083",
+      "name": "Vinod Bua's Family",
+      "size": 3,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P084",
+      "name": "Aditya & Batchmates",
+      "size": 2,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P085",
+      "name": "Ishita & Colleagues",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P086",
+      "name": "Manish & Preeti",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P087",
+      "name": "Swati & Abhishek",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P088",
+      "name": "Raghav & Family",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P089",
+      "name": "Nandini & Family",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P090",
+      "name": "Hemant Ji & Family",
+      "size": 3,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "VIP_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P091",
+      "name": "Lata Auntie & Cousins",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P092",
+      "name": "Pradeep Uncle & Family",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P093",
+      "name": "Shobha Masi & Family",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P094",
+      "name": "Tarun & Co-founders",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P095",
+      "name": "Divya & Architects",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "COLLEAGUES",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P096",
+      "name": "Yash & College Friends",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P097",
+      "name": "Kritika & College Friends",
+      "size": 2,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P098",
+      "name": "Bhavesh & Family",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P099",
+      "name": "Chitra & Family",
+      "size": 5,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P100",
+      "name": "Omprakash Ji & Family",
+      "size": 5,
+      "elders": 2,
+      "wheelchairs": 0,
+      "group": "VIP_FAMILY",
+      "vip": true,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P101",
+      "name": "Sudha Taiji's Household",
+      "size": 3,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "GROOM_FAMILY",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P102",
+      "name": "Kailash Mama's Guests",
+      "size": 4,
+      "elders": 1,
+      "wheelchairs": 0,
+      "group": "BRIDE_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P103",
+      "name": "Rohan's Cycling Club",
+      "size": 4,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P104",
+      "name": "Meera's Pottery Circle",
+      "size": 5,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "BRIDE_FRIENDS",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    },
+    {
+      "partyId": "P105",
+      "name": "Vikas & Neha (Neighbors)",
+      "size": 3,
+      "elders": 0,
+      "wheelchairs": 0,
+      "group": "GROOM_EXTENDED",
+      "vip": false,
+      "mustAvoid": [],
+      "pinnedTableId": null
+    }
+  ],
+  "activeJobId": "job-20261217-demo-001",
+  "updatedAt": "2026-12-17T12:00:00Z"
+}
