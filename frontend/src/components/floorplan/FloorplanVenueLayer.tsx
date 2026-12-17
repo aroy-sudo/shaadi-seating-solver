@@ -11,6 +11,10 @@ interface FloorplanVenueLayerProps {
 
 export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
   const stage = event.venue.stage;
+  const warmTablesCount = event.tables.filter(
+    (t) => t.zone === "WARM_HEATER"
+  ).length;
+  const corridorY = 363;
 
   return (
     <>
@@ -121,6 +125,46 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
           </g>
         );
       })}
+
+      {/* Warm Heater Row Boundary Indicator (Clear corridor between Row 2 and Row 3) */}
+      {warmTablesCount > 0 && (
+        <g
+          opacity={lens === "THERMAL" ? 0.92 : 0.35}
+          className="pointer-events-none"
+        >
+          <line
+            x1="56"
+            y1={corridorY}
+            x2={event.venue.width - 56}
+            y2={corridorY}
+            stroke="#c27d18"
+            strokeWidth="1.25"
+            strokeDasharray="5 4"
+            opacity="0.55"
+          />
+          <rect
+            x={event.venue.width / 2 - 122}
+            y={corridorY - 10}
+            width="244"
+            height="20"
+            rx="10"
+            fill="#fff9ea"
+            stroke="#e3b65b"
+            strokeWidth="1.15"
+          />
+          <text
+            x={event.venue.width / 2}
+            y={corridorY + 3.5}
+            textAnchor="middle"
+            fontSize="10"
+            fontWeight="700"
+            letterSpacing="0.03em"
+            fill="#8a5105"
+          >
+            ▲ HEATED WARMTH ZONE · {warmTablesCount} TABLES
+          </text>
+        </g>
+      )}
 
       {/* Cold Entrance Draught Zones + Double-Door Swing Thresholds */}
       {event.venue.draughtZones.map((dz) => {

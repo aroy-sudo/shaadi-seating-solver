@@ -539,11 +539,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         {isBooting ? (
-          <div className="p-6 sm:p-8 space-y-4 animate-pulse">
-            <div className="h-12 w-full rounded-lg bg-[#e6dfd3]" />
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-              <div className="xl:col-span-8 aspect-[3/2] rounded-xl bg-[#e6dfd3]" />
-              <div className="xl:col-span-4 h-96 rounded-xl bg-[#e6dfd3]" />
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="h-20 w-full rounded-xl border border-[var(--border-subtle)] bg-white/80 p-4 flex items-center gap-3">
+              <Loader2 className="h-4 w-4 animate-spin text-[#0d2824]" />
+              <span className="text-xs font-medium text-[var(--ink-secondary)]">
+                Initializing 400-guest seating workspace...
+              </span>
+            </div>
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              <div className="xl:col-span-8 aspect-[3/2] rounded-xl border border-[var(--border-subtle)] bg-[#fffdf9]/70 animate-pulse" />
+              <div className="xl:col-span-4 h-80 rounded-xl border border-[var(--border-subtle)] bg-white/70 animate-pulse" />
             </div>
           </div>
         ) : (

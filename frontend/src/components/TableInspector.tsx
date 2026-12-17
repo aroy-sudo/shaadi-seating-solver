@@ -283,8 +283,9 @@ export function TableInspector({
               {summary.guestsCount} guests · {summary.wheelchairsCount}{" "}
               wheelchair buffer{summary.wheelchairsCount === 1 ? "" : "s"}
             </span>
-            <span className="font-mono text-[11px]">
-              {selectedStrategy.replace(/_/g, " ")}
+            <span className="text-xs font-medium">
+              {STRATEGY_META[selectedStrategy]?.title ??
+                selectedStrategy.replace(/_/g, " ")}
             </span>
           </div>
         </div>

@@ -226,11 +226,93 @@ function FloorplanWorkspace() {
 
   return (
     <div className="flex flex-col">
-      {/* Slim Top Operational Ledger & Action Bar */}
-      <div className="no-print border-b border-[var(--border-subtle)] bg-white px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        {/* Hairline-Divided Guarantee & Scarcity Proof Metrics */}
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-x-5 gap-y-2 sm:gap-y-1.5 sm:gap-x-0 sm:divide-x sm:divide-[var(--border-subtle)] tabular-nums w-full sm:w-auto">
-          <div className="sm:pr-4">
+      {/* Composed Edge-to-Edge Constraint Ledger & Command Bar */}
+      <div className="no-print border-b border-[var(--border-subtle)] bg-white">
+        {/* Search & Quick Export / Simulation Controls */}
+        <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2.5 bg-[#fcfbf8]">
+          <div className="flex items-center gap-3 w-full sm:w-auto sm:flex-1 min-w-0">
+            <div className="relative w-full sm:max-w-[270px]">
+              <Search className="h-4 w-4 text-[#6f7772] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                aria-label="Spotlight party or table on floorplan"
+                value={spotlightQuery}
+                onChange={(e) => setSpotlightQuery(e.target.value)}
+                placeholder="Find party, uncle, or T05 (/)"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-white pl-9 pr-8 py-1.5 text-base sm:text-[13px] text-[var(--ink-primary)] focus:outline-none focus:ring-2 focus:ring-[#c27d18]/30"
+              />
+              {spotlightQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSpotlightQuery("")}
+                  aria-label="Clear floorplan search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6f7772] hover:text-[var(--ink-primary)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <span className="hidden 2xl:inline text-xs text-[var(--ink-secondary)] truncate">
+              Click any table to inspect · Keys <kbd className="font-mono text-[11px] rounded border border-[var(--border-subtle)] bg-[#f4f1ea] px-1 py-0.5">1</kbd>–<kbd className="font-mono text-[11px] rounded border border-[var(--border-subtle)] bg-[#f4f1ea] px-1 py-0.5">4</kbd> switch hall lenses
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+            <button
+              type="button"
+              disabled={!activePlan}
+              onClick={handleExportCsv}
+              aria-label="Export seating plan as CSV"
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>CSV</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!activePlan}
+              onClick={() => window.print()}
+              aria-label="Print table seating cards"
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-40"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>Print</span>
+            </button>
+
+            {activeJob && (
+              <button
+                type="button"
+                disabled={isPolling}
+                onClick={() => void runSolve()}
+                className="tactile-btn hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-50"
+              >
+                <Play className="h-3.5 w-3.5 text-[#0d2824]" />
+                <span>Re-run Solve</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setStudioTab("CHAOS");
+                scrollElementIntoViewRespectingMotion(
+                  inspectorScrollRef.current,
+                  "nearest"
+                );
+              }}
+              className="tactile-btn ml-auto sm:ml-0 inline-flex items-center gap-1.5 rounded-lg bg-[#0d2824] px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold text-[#f6f3ec] hover:bg-[#153933]"
+            >
+              <Zap className="h-4 w-4 text-[#e3b65b]" />
+              <span>Simulate Chaos</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Full-Width 5-Column Guarantee & Scarcity Proof Ledger */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] tabular-nums">
+          <div className="px-4 sm:px-5 py-2.5">
             <div className="flex items-center gap-1.5 text-base font-bold font-mono text-[#0d2824] leading-tight">
               <span
                 className={`h-2.5 w-2.5 rounded-full ${
@@ -249,13 +331,13 @@ function FloorplanWorkspace() {
                   : "—"}
               </span>
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)]">
+            <div className="text-xs font-medium text-[var(--ink-secondary)] mt-0.5">
               Hard Violations
             </div>
           </div>
 
           <div
-            className="sm:px-4"
+            className="px-4 sm:px-5 py-2.5"
             title={`${elderSeatCost} elder-party seats competing for ${warmSeatsCap} heated seats (${Math.max(0, elderSeatCost - warmSeatsCap)}-seat deficit)`}
           >
             <div className="flex items-baseline gap-1.5 text-base font-bold font-mono text-[#8a5105] leading-tight">
@@ -264,7 +346,7 @@ function FloorplanWorkspace() {
                 ({warmSeatsCap}/{elderSeatCost} cap)
               </span>
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <div className="text-xs font-medium text-[var(--ink-secondary)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
               <span>Elders Warm</span>
               {activePlan && eldersInDraught > 0 && firstDraughtElderTableId && (
                 <button
@@ -274,122 +356,47 @@ function FloorplanWorkspace() {
                     handleSelectTable(firstDraughtElderTableId);
                   }}
                   title={`Inspect draught-exposed elders at ${firstDraughtElderTableId}`}
-                  className="font-mono text-[10px] font-semibold text-[#b91c1c] hover:underline"
+                  className="font-mono text-[10px] font-semibold text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-full px-1.5 py-0.5 hover:bg-[#fee2e2]"
                 >
-                  · {eldersInDraught} in draught ↗
+                  {eldersInDraught} in draught ↗
                 </button>
               )}
             </div>
           </div>
 
-          <div className="sm:px-4">
+          <div className="px-4 sm:px-5 py-2.5">
             <div className="text-base font-bold font-mono text-[#047857] leading-tight">
               {metrics ? `${metrics.wheelchairCompliancePct}%` : "—"}
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)]">
+            <div className="text-xs font-medium text-[var(--ink-secondary)] mt-0.5">
               Wheelchairs
             </div>
           </div>
 
-          <div className="sm:px-4">
+          <div className="px-4 sm:px-5 py-2.5">
             <div className="text-base font-bold font-mono text-[#0d2824] leading-tight">
               {metrics ? `${metrics.feudsSeparatedPct}%` : "—"}
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)]">
+            <div className="text-xs font-medium text-[var(--ink-secondary)] mt-0.5">
               {constraintStats?.totalFeudPairs ?? 8} Feuds Apart
             </div>
           </div>
 
-          <div className="col-span-2 sm:col-span-1 sm:pl-4">
+          <div className="col-span-2 sm:col-span-1 px-4 sm:px-5 py-2.5">
             <div className="flex items-baseline gap-1.5 text-base font-bold font-mono text-[#0d2824] leading-tight">
               <span>
                 {metrics
                   ? `${metrics.seatsUsed}/${metrics.totalCapacity}`
                   : `${totalGuests + totalWheelchairs}/${totalCapacity}`}
               </span>
-              <span className="text-[11px] font-normal text-[var(--ink-secondary)] sm:hidden xl:inline">
+              <span className="text-[11px] font-normal text-[var(--ink-secondary)]">
                 ({totalGuests}g+{totalWheelchairs}wc)
               </span>
             </div>
-            <div className="text-xs font-medium text-[var(--ink-secondary)]">
+            <div className="text-xs font-medium text-[var(--ink-secondary)] mt-0.5">
               Seat Cost
             </div>
           </div>
-        </div>
-
-        {/* Instant Search, Export & Primary Chaos CTA */}
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
-          <div className="relative w-full sm:w-48 lg:w-52">
-            <Search className="h-4 w-4 text-[#6f7772] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              aria-label="Spotlight party or table on floorplan"
-              value={spotlightQuery}
-              onChange={(e) => setSpotlightQuery(e.target.value)}
-              placeholder="Find party or T05 (/)"
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#f8f5ee] pl-9 pr-8 py-1.5 text-base sm:text-[13px] text-[var(--ink-primary)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#c27d18]/30"
-            />
-            {spotlightQuery && (
-              <button
-                type="button"
-                onClick={() => setSpotlightQuery("")}
-                aria-label="Clear floorplan search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6f7772] hover:text-[var(--ink-primary)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          <button
-            type="button"
-            disabled={!activePlan}
-            onClick={handleExportCsv}
-            aria-label="Export seating plan as CSV"
-            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-40"
-          >
-            <Download className="h-4 w-4" />
-            <span className="hidden md:inline">CSV</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={!activePlan}
-            onClick={() => window.print()}
-            aria-label="Print table seating cards"
-            className="tactile-btn hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-40"
-          >
-            <Printer className="h-4 w-4" />
-            <span className="hidden md:inline">Print</span>
-          </button>
-
-          {activeJob && (
-            <button
-              type="button"
-              disabled={isPolling}
-              onClick={() => void runSolve()}
-              className="tactile-btn hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[#f4f1ea] disabled:opacity-50"
-            >
-              <Play className="h-3.5 w-3.5 text-[#0d2824]" />
-              <span className="hidden md:inline">Re-run Solve</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setStudioTab("CHAOS");
-              scrollElementIntoViewRespectingMotion(
-                inspectorScrollRef.current,
-                "nearest"
-              );
-            }}
-            className="tactile-btn ml-auto sm:ml-0 inline-flex items-center gap-1.5 rounded-lg bg-[#0d2824] px-3.5 py-1.5 text-[13px] font-semibold text-[#f6f3ec] hover:bg-[#153933]"
-          >
-            <Zap className="h-4 w-4 text-[#e3b65b]" />
-            <span>Simulate Chaos</span>
-          </button>
         </div>
       </div>
 

@@ -81,7 +81,7 @@ export function TelemetryPopover({
       ref={popoverRef}
       role="dialog"
       aria-label="AWS Step Functions Execution"
-      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[248px] lg:top-auto lg:bottom-4 lg:w-[384px] z-50 rounded-xl border border-[var(--border-subtle)] bg-white p-4 text-xs text-[var(--ink-primary)] shadow-[0_14px_34px_-6px_rgba(24,20,18,0.22)] overscroll-contain"
+      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[248px] lg:top-auto lg:bottom-4 lg:w-[384px] z-50 rounded-xl bg-white p-4 text-xs text-[var(--ink-primary)] ring-1 ring-[#0d2824]/12 shadow-[0_18px_40px_-8px_rgba(13,40,36,0.22)] overscroll-contain"
     >
       <div className="flex items-center justify-between mb-3">
         <span className="font-semibold text-[var(--ink-primary)]">
@@ -255,7 +255,7 @@ export function DemoGuidePopover({
       ref={popoverRef}
       role="dialog"
       aria-label="Judge Demo Walkthrough"
-      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[248px] lg:top-auto lg:bottom-4 lg:w-[390px] z-50 rounded-xl border border-[var(--border-subtle)] bg-white p-4 text-xs text-[var(--ink-primary)] shadow-[0_14px_34px_-6px_rgba(24,20,18,0.22)] overscroll-contain max-h-[80vh] overflow-y-auto"
+      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[248px] lg:top-auto lg:bottom-4 lg:w-[390px] z-50 rounded-xl bg-white p-4 text-xs text-[var(--ink-primary)] ring-1 ring-[#0d2824]/12 shadow-[0_18px_40px_-8px_rgba(13,40,36,0.22)] overscroll-contain max-h-[80vh] overflow-y-auto"
     >
       <div className="flex items-center justify-between mb-3">
         <span className="font-semibold text-[var(--ink-primary)]">

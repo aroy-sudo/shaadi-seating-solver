@@ -247,6 +247,11 @@ export function BanquetFloorplan({
 
         {/* Zoom Controls */}
         <div className="flex items-center gap-1 ml-auto">
+          {zoom > 1 && (
+            <span className="hidden sm:inline-flex items-center rounded-md bg-[#fef5e2] border border-[#efd29a] px-2 py-0.5 text-[11px] font-medium text-[#8a5105] mr-1">
+              Drag canvas to pan · Click table
+            </span>
+          )}
           <button
             type="button"
             disabled={zoom <= 1}
