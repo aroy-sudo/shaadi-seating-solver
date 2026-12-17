@@ -22,10 +22,10 @@ import { useShaadi } from "@/context/ShaadiProvider";
 import { STRATEGY_META } from "@/lib/theme";
 
 const WEIGHT_PRESETS = [
-  { label: "Warm Elders (75/20/5)", w: 75, f: 20, v: 5 },
-  { label: "Balanced Mix (40/40/20)", w: 40, f: 40, v: 20 },
-  { label: "Close Families (20/75/5)", w: 20, f: 75, v: 5 },
-  { label: "VIP Front Row (25/25/50)", w: 25, f: 25, v: 50 },
+  { label: "Elders Warmest", w: 75, f: 20, v: 5 },
+  { label: "Balanced Mix", w: 40, f: 40, v: 20 },
+  { label: "Keep Families Together", w: 20, f: 75, v: 5 },
+  { label: "VIP Front Row", w: 25, f: 25, v: 50 },
 ];
 
 function normalizeWeights(w: number, f: number, v: number) {
@@ -191,7 +191,7 @@ export default function StrategiesPage() {
                       : "border-[var(--border-subtle)]"
                   }`}
                 >
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="inline-block rounded-full bg-[#fef5e2] border border-[#efd29a] px-2 py-0.5 text-[10px] font-semibold text-[#8a5105] mb-1">

@@ -179,12 +179,17 @@ export function TableInspector({
         {/* Visual Hall Scarcity Proof */}
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[#fbf9f4] p-3 space-y-2 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#8a5105]">
-              <Flame className="h-3.5 w-3.5 text-[#c27d18]" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#8a5105] whitespace-nowrap">
+              <Flame className="h-3.5 w-3.5 text-[#c27d18] shrink-0" />
               Why Seating Here Is Hard
             </span>
-            <span className="font-mono text-[11px] font-bold text-[#8a5105]">
-              {warmSeats} warm / {elderSeats} elder seats
+          </div>
+          <div className="flex items-center justify-between text-[11px] font-medium">
+            <span className="text-[#8a5105] font-mono font-semibold">
+              {warmSeats} warm seats
+            </span>
+            <span className="text-[var(--ink-secondary)]">
+              vs <strong className="text-[#b91c1c] font-mono">{elderSeats}</strong> elder seats needed
             </span>
           </div>
           <div className="h-2.5 w-full rounded-full bg-[#fae8e8] border border-[#fecaca] overflow-hidden">
@@ -276,7 +281,7 @@ export function TableInspector({
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden divide-y divide-[var(--border-subtle)]">
       {/* Sticky Table Summary & Compact Interactive Mini-Table */}
-      <div className="shrink-0 p-3.5 space-y-2.5 bg-white">
+      <div className="shrink-0 p-3 space-y-2 bg-white">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">

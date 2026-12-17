@@ -138,7 +138,9 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
 
       {/* Frosted Entrance Cold Air Pockets + Architectural Doorway Frames */}
       {event.venue.draughtZones.map((dz) => {
-        const centerX = dz.x + dz.width / 2;
+        const boxX = dz.x < 80 ? Math.max(dz.x, 64) : dz.x;
+        const boxWidth = Math.max(120, dz.width - (boxX - dz.x));
+        const centerX = boxX + boxWidth / 2;
         const bottomY = dz.y + dz.height;
         return (
           <g
@@ -147,9 +149,9 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
             className="pointer-events-none svg-smooth-fill"
           >
             <rect
-              x={dz.x}
+              x={boxX}
               y={dz.y}
-              width={dz.width}
+              width={boxWidth}
               height={dz.height}
               rx="16"
               fill="#e7f3fa"
@@ -157,7 +159,20 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
               stroke="#8ec2da"
               strokeWidth="1.25"
             />
-            {/* Architectural Door Threshold Bar + Upward Cool Breeze Arrows */}
+            {/* Gentle Draft Breeze Arcs & Architectural Door Threshold Bar */}
+            {isThermal && (
+              <g
+                fill="none"
+                stroke="#3895bd"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                opacity="0.45"
+                className="svg-heater-breathe"
+              >
+                <path d={`M ${centerX - 46} ${bottomY - 7} Q ${centerX - 38} ${bottomY - 14} ${centerX - 30} ${bottomY - 7}`} />
+                <path d={`M ${centerX + 30} ${bottomY - 7} Q ${centerX + 38} ${bottomY - 14} ${centerX + 46} ${bottomY - 7}`} />
+              </g>
+            )}
             <line
               x1={centerX - 42}
               y1={bottomY}

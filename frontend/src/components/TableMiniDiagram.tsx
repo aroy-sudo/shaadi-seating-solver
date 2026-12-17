@@ -66,10 +66,10 @@ export function TableMiniDiagram({
       : "#7a7367";
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[#fbf9f4] p-2.5">
+    <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[#fbf9f4] p-2">
       <svg
         viewBox="-64 -64 128 128"
-        className="h-20 w-20 shrink-0 select-none"
+        className="h-[68px] w-[68px] shrink-0 select-none"
         role="img"
         aria-label={`Seat layout preview for ${table.label}`}
       >
