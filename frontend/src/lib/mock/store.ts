@@ -16,10 +16,10 @@ export interface MockStore {
   event: ShaadiEvent;
   jobs: Record<string, MockJobEntry>;
   initialized: boolean;
-  dirty: boolean;
 }
 
 const SESSION_STORAGE_KEY = "shaadi-mock-store-v1";
+let mockJobSeq = 0;
 
 export const clone = <T>(val: T): T => JSON.parse(JSON.stringify(val)) as T;
 
@@ -27,8 +27,12 @@ export const mockStore: MockStore = {
   event: clone(SAMPLE_EVENT_400),
   jobs: {},
   initialized: false,
-  dirty: false,
 };
+
+export function nextMockJobId(suffix: "mock" | "rsvp"): string {
+  mockJobSeq += 1;
+  return `job-${Date.now()}-${mockJobSeq}-${suffix}`;
+}
 
 function withSessionStorage<T>(fn: (storage: Storage) => T): T | null {
   if (typeof window === "undefined") return null;
@@ -48,7 +52,6 @@ export function persistMockStore() {
         event: mockStore.event,
         jobs: mockStore.jobs,
         initialized: mockStore.initialized,
-        dirty: mockStore.dirty,
       })
     );
   });
@@ -64,7 +67,6 @@ function hydrateFromSession(): boolean {
       mockStore.event = parsed.event;
       mockStore.jobs = parsed.jobs;
       mockStore.initialized = true;
-      mockStore.dirty = Boolean(parsed.dirty);
       return true;
     }) ?? false
   );
@@ -83,7 +85,6 @@ export function ensureMockInitialized() {
     readyAtMs: 0,
   };
   mockStore.initialized = true;
-  mockStore.dirty = false;
   persistMockStore();
 }
 
@@ -91,7 +92,6 @@ export function resetMockStoreForTests(opts?: { clearStorage?: boolean }) {
   mockStore.event = clone(SAMPLE_EVENT_400);
   mockStore.jobs = {};
   mockStore.initialized = false;
-  mockStore.dirty = false;
   if (opts?.clearStorage !== false) {
     withSessionStorage((storage) => storage.removeItem(SESSION_STORAGE_KEY));
   }

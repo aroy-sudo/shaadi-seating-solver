@@ -22,7 +22,7 @@ Locked specification for **Role 3: Frontend & Demo Lead** (`frontend/` on `feat/
 - **Tech Stack**: Next.js 16 App Router, React 19, TypeScript 5.7, Tailwind CSS v4, `lucide-react`, `next/font/google` (`Plus Jakarta Sans` + `JetBrains Mono`), pure SVG graphics/charts.
 - **Responsive Design (Mobile, Tablet, Desktop)**:
   - Collapsible/scrollable mobile navigation and responsive KPI strip (2-column grid on mobile, 5-column bar on desktop).
-  - Interactive `1200×800` SVG floorplan scales cleanly on touch/desktop with zoom/pan controls; Inspector Drawer sits side-by-side on desktop (`lg:`) and stacks cleanly as a bottom panel/sheet on mobile/tablet.
+  - Interactive `1200×800` SVG floorplan scales cleanly on touch/desktop with zoom/pan controls; Inspector & Chaos Studio sits side-by-side on large desktop (`xl:`) and stacks cleanly below on mobile/tablet.
   - Responsive tables and filter controls on `/guests`, `/simulator`, and `/strategies`.
 - **Persistent Shell**:
   - Top bar: App title & event name, 4 route links, Data Mode badge (`Mock Sandbox` / `Live AWS API`), Step Functions polling & `timingsMs` / `executionArn` pill, **Reset / Seed Demo** button, and toggleable **4-Step Judge Demo Guide** popover.
@@ -35,7 +35,7 @@ Locked specification for **Role 3: Frontend & Demo Lead** (`frontend/` on `feat/
    - 4 toggleable visual lenses: Thermal Zones, Family Groups, Accessibility & Pinned, Feuds & Move Diff.
    - Instant candidate strategy pill switcher (`BALANCED`, `WARMTH_FIRST`, `FAMILY_FIRST`, or `FAST_LOCAL_PATCH` / `FULL_MIN_DISRUPTION`).
    - Click-to-inspect Table/Party Inspector Drawer (`/?table=` deep-linked) with "Why this table?" breakdown and pre-validated **Pin/Unpin Party to Table** via `rsvp-patch` (ADR-0003).
-   - Client-side **Export Seating Plan (CSV)** button.
+   - Client-side **Export Seating Plan (CSV)** (`seatingExport.ts`) and printable coordinator table cards (`PrintableTableCards.tsx`).
    - Handles `activeJob === null` (45 empty tables + **"400 Unseated Guests — Run Initial Solve"** CTA) and `status === "FAILED"` recovery banner.
 2. **`/simulator` — Chaos Simulator (Split View)**
    - Live SVG floorplan locked in Move-Diff lens beside the Late-RSVP controls (stacked vertically on mobile/tablet, side-by-side on desktop).
@@ -56,5 +56,5 @@ Locked specification for **Role 3: Frontend & Demo Lead** (`frontend/` on `feat/
 - Domain Glossary: [`frontend/GLOSSARY.md`](../GLOSSARY.md)
 - ADRs: `frontend/docs/adr/0001`–`0003`
 - Mandatory verification before finishing implementation:
-  - `cd frontend && npm test && npx tsc --noEmit && npm run build` (Vitest unit/seam suite across `apiClient.test.ts`, `seatingUtils.test.ts`, and `chaosPresets.test.ts` + TypeScript + Next.js production build)
+  - `cd frontend && npm test && npm run lint && npm run build` (26 Vitest unit/seam specs across `apiClient.test.ts`, `seatingUtils.test.ts`, `chaosPresets.test.ts`, and `floorplanTypes.test.ts` + TypeScript `tsc --noEmit` + Next.js production build)
   - `python3 contracts/validate_contracts.py` (read-only contract verification)

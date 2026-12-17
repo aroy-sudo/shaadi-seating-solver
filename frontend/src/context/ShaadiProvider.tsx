@@ -25,6 +25,7 @@ import type {
   SeatingJob,
   ShaadiEvent,
   SolveRequest,
+  SolverStrategy,
 } from "@/lib/contracts";
 import {
   computeDisruptionComparison,
@@ -33,6 +34,13 @@ import {
   type DisruptionComparison,
   type EventConstraintStats,
 } from "@/lib/seatingUtils";
+import { DEFAULT_STRATEGY } from "@/lib/theme";
+
+export interface CustomWeightDraft {
+  warmth: number;
+  family: number;
+  vip: number;
+}
 
 export interface ShaadiContextValue {
   event: ShaadiEvent | null;
@@ -42,18 +50,27 @@ export interface ShaadiContextValue {
   baselineAssignments: Record<string, string> | null;
   lastAddedPartyIds: string[];
   addedIdSet: Set<string>;
-  selectedStrategy: string;
+  selectedStrategy: SolverStrategy | string;
+  canonicalStrategy: SolverStrategy | string;
   activePlan: CandidatePlan | null;
+  canonicalPlan: CandidatePlan | null;
   disruptionComparison: DisruptionComparison | null;
   constraintStats: EventConstraintStats | null;
+  customWeightsDraft: CustomWeightDraft;
+  customWeightsApplied: {
+    jobId: string;
+    weights: NonNullable<SolveRequest["customWeights"]>;
+  } | null;
   isBooting: boolean;
   isPolling: boolean;
   pollingMessage: string | null;
   error: string | null;
   mockMode: boolean;
-  setSelectedStrategy: (strategy: string) => void;
+  setSelectedStrategy: (strategy: SolverStrategy | string) => void;
+  setCustomWeightsDraft: React.Dispatch<
+    React.SetStateAction<CustomWeightDraft>
+  >;
   clearError: () => void;
-  refreshEvent: () => Promise<void>;
   resetDemo: () => Promise<void>;
   runSolve: (
     customWeights?: SolveRequest["customWeights"]
@@ -62,13 +79,23 @@ export interface ShaadiContextValue {
 }
 
 const ShaadiContext = createContext<ShaadiContextValue | null>(null);
-const SIM_BASELINE_KEY = "shaadi-sim-baseline-v1";
+const SIM_BASELINE_KEY = "shaadi-sim-baseline-v2";
 
 function pickDefaultStrategy(job: SeatingJob | null): string {
-  return resolveCandidatePlan(job)?.strategy ?? "BALANCED";
+  return resolveCandidatePlan(job)?.strategy ?? DEFAULT_STRATEGY;
 }
 
-function readSimBaseline(): {
+interface StoredBaseline {
+  eventId: string;
+  jobId: string;
+  baselineAssignments: Record<string, string>;
+  lastAddedPartyIds: string[];
+}
+
+function readSimBaseline(
+  eventId: string,
+  jobId: string
+): {
   baselineAssignments: Record<string, string> | null;
   lastAddedPartyIds: string[];
 } {
@@ -78,12 +105,16 @@ function readSimBaseline(): {
   try {
     const raw = window.sessionStorage?.getItem(SIM_BASELINE_KEY);
     if (!raw) return { baselineAssignments: null, lastAddedPartyIds: [] };
-    const parsed = JSON.parse(raw) as {
-      baselineAssignments?: Record<string, string> | null;
-      lastAddedPartyIds?: string[];
-    };
+    const parsed = JSON.parse(raw) as Partial<StoredBaseline>;
+    if (
+      parsed.eventId !== eventId ||
+      parsed.jobId !== jobId ||
+      !parsed.baselineAssignments
+    ) {
+      return { baselineAssignments: null, lastAddedPartyIds: [] };
+    }
     return {
-      baselineAssignments: parsed.baselineAssignments ?? null,
+      baselineAssignments: parsed.baselineAssignments,
       lastAddedPartyIds: parsed.lastAddedPartyIds ?? [],
     };
   } catch {
@@ -91,20 +122,14 @@ function readSimBaseline(): {
   }
 }
 
-function writeSimBaseline(
-  baselineAssignments: Record<string, string> | null,
-  lastAddedPartyIds: string[]
-) {
+function writeSimBaseline(payload: StoredBaseline | null) {
   if (typeof window === "undefined") return;
   try {
-    if (!baselineAssignments) {
+    if (!payload) {
       window.sessionStorage?.removeItem(SIM_BASELINE_KEY);
       return;
     }
-    window.sessionStorage?.setItem(
-      SIM_BASELINE_KEY,
-      JSON.stringify({ baselineAssignments, lastAddedPartyIds })
-    );
+    window.sessionStorage?.setItem(SIM_BASELINE_KEY, JSON.stringify(payload));
   } catch {
     // Ignore restricted sessionStorage errors
   }
@@ -122,7 +147,19 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
     string
   > | null>(null);
   const [lastAddedPartyIds, setLastAddedPartyIds] = useState<string[]>([]);
-  const [selectedStrategy, setSelectedStrategy] = useState<string>("BALANCED");
+  const [selectedStrategy, setSelectedStrategy] = useState<
+    SolverStrategy | string
+  >(DEFAULT_STRATEGY);
+  const [customWeightsDraft, setCustomWeightsDraft] =
+    useState<CustomWeightDraft>({
+      warmth: 40,
+      family: 40,
+      vip: 20,
+    });
+  const [customWeightsApplied, setCustomWeightsApplied] = useState<{
+    jobId: string;
+    weights: NonNullable<SolveRequest["customWeights"]>;
+  } | null>(null);
   const [isBooting, setIsBooting] = useState<boolean>(true);
   const [isPolling, setIsPolling] = useState<boolean>(false);
   const [pollingMessage, setPollingMessage] = useState<string | null>(null);
@@ -149,6 +186,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       if (seq !== requestSeqRef.current || signal.aborted) return;
 
       setEvent(data.event);
+      setIsBooting(false);
       let resolvedJob = data.activeJob;
 
       if (resolvedJob?.status === "RUNNING") {
@@ -199,12 +237,13 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (resolvedJob?.mode === "LATE_RSVP") {
-        const saved = readSimBaseline();
+        const saved = readSimBaseline(data.event.eventId, resolvedJob.jobId);
         setBaselineAssignments(saved.baselineAssignments);
         setLastAddedPartyIds(saved.lastAddedPartyIds);
       } else {
         setBaselineAssignments(null);
         setLastAddedPartyIds([]);
+        writeSimBaseline(null);
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
@@ -232,22 +271,24 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
   }, [refreshEvent]);
 
   const resetDemo = useCallback(async () => {
-    const { seq } = beginRequest();
+    const { seq, signal } = beginRequest();
     setError(null);
     setDismissedFailedJobId(null);
+    setCustomWeightsApplied(null);
     setIsPolling(true);
     setPollingMessage("Resetting 400-guest winter wedding fixture...");
     try {
-      const seeded = await seedDemoEvent();
-      if (seq !== requestSeqRef.current) return;
+      const seeded = await seedDemoEvent(signal);
+      if (seq !== requestSeqRef.current || signal.aborted) return;
       setEvent(seeded);
       setActiveJob(null);
       setLastJob(null);
       setBaselineAssignments(null);
       setLastAddedPartyIds([]);
-      writeSimBaseline(null, []);
-      setSelectedStrategy("BALANCED");
+      writeSimBaseline(null);
+      setSelectedStrategy(DEFAULT_STRATEGY);
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       if (seq === requestSeqRef.current) {
         setError(
           err instanceof Error ? err.message : "Failed to reset demo event."
@@ -266,9 +307,13 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       mode: "INITIAL" | "LATE_RSVP",
       startMessage: string,
       tickMessage: (job: SeatingJob) => string,
-      starter: (eventId: string) => Promise<{ jobId: string }>,
+      starter: (
+        eventId: string,
+        signal: AbortSignal
+      ) => Promise<{ jobId: string }>,
       addedIds: string[] = [],
-      snapshotBaseline: Record<string, string> | null = null
+      snapshotBaseline: Record<string, string> | null = null,
+      submittedCustomWeights: SolveRequest["customWeights"] | null = null
     ): Promise<SeatingJob | null> => {
       const targetEventId = event?.eventId ?? DEFAULT_EVENT_ID;
       const { seq, signal } = beginRequest();
@@ -278,7 +323,7 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       setPollingMessage(startMessage);
 
       try {
-        const accepted = await starter(targetEventId);
+        const accepted = await starter(targetEventId, signal);
         if (seq !== requestSeqRef.current || signal.aborted) return null;
 
         const finalJob = await pollJobUntilDone(
@@ -310,14 +355,28 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
         const resolvedJob = refreshed.activeJob ?? finalJob;
         setActiveJob(resolvedJob);
 
+        if (submittedCustomWeights) {
+          setCustomWeightsApplied({
+            jobId: resolvedJob.jobId,
+            weights: submittedCustomWeights,
+          });
+        } else if (mode === "INITIAL") {
+          setCustomWeightsApplied(null);
+        }
+
         if (mode === "LATE_RSVP" && snapshotBaseline) {
           setBaselineAssignments(snapshotBaseline);
           setLastAddedPartyIds(addedIds);
-          writeSimBaseline(snapshotBaseline, addedIds);
+          writeSimBaseline({
+            eventId: refreshed.event.eventId,
+            jobId: resolvedJob.jobId,
+            baselineAssignments: snapshotBaseline,
+            lastAddedPartyIds: addedIds,
+          });
         } else {
           setBaselineAssignments(null);
           setLastAddedPartyIds([]);
-          writeSimBaseline(null, []);
+          writeSimBaseline(null);
         }
 
         setSelectedStrategy(pickDefaultStrategy(resolvedJob));
@@ -349,15 +408,29 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
         "Starting Step Functions multi-strategy solve...",
         (tick) =>
           `Step Functions ${tick.jobId.slice(-8)} RUNNING — polling every 1.5s...`,
-        (targetEventId) =>
-          startSolveJob(targetEventId, {
-            mode: "INITIAL",
-            ...(customWeights ? { customWeights } : {}),
-          })
+        (targetEventId, signal) =>
+          startSolveJob(
+            targetEventId,
+            {
+              mode: "INITIAL",
+              ...(customWeights ? { customWeights } : {}),
+            },
+            signal
+          ),
+        [],
+        null,
+        customWeights ?? null
       );
     },
     [executeAndPollJob]
   );
+
+  const canonicalPlan = useMemo(
+    () => resolveCandidatePlan(activeJob),
+    [activeJob]
+  );
+
+  const canonicalStrategy = canonicalPlan?.strategy ?? DEFAULT_STRATEGY;
 
   const activePlan = useMemo(
     () => resolveCandidatePlan(activeJob, selectedStrategy),
@@ -366,9 +439,10 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
 
   const runRsvpPatch = useCallback(
     async (payload: RsvpPatchRequest) => {
-      // Snapshot the currently viewed plan so pins/chaos reflect what the user sees
-      const snapshot = activePlan?.assignments
-        ? { ...activePlan.assignments }
+      // Backend POST /rsvp-patch always patches baseJob's canonical strategy,
+      // so snapshot canonicalPlan to prevent false diff inflation across preview tabs.
+      const snapshot = canonicalPlan?.assignments
+        ? { ...canonicalPlan.assignments }
         : null;
       const addedIds = (payload.addedParties ?? []).map((p) => p.partyId);
 
@@ -377,12 +451,13 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
         "Dispatching Late-RSVP Patch to Step Functions...",
         () =>
           "Step Functions Late-RSVP Patch RUNNING — evaluating minimal moves...",
-        (targetEventId) => startRsvpPatchJob(targetEventId, payload),
+        (targetEventId, signal) =>
+          startRsvpPatchJob(targetEventId, payload, signal),
         addedIds,
         snapshot
       );
     },
-    [activePlan, executeAndPollJob]
+    [canonicalPlan, executeAndPollJob]
   );
 
   const addedIdSet = useMemo(
@@ -417,6 +492,11 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
     return computeEventConstraintStats(event, activePlan);
   }, [event, activePlan]);
 
+  const activeCustomWeights =
+    activeJob && customWeightsApplied?.jobId === activeJob.jobId
+      ? customWeightsApplied
+      : null;
+
   const clearError = useCallback(() => {
     setError(null);
     if (lastJob?.status === "FAILED") {
@@ -434,17 +514,21 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       lastAddedPartyIds,
       addedIdSet,
       selectedStrategy,
+      canonicalStrategy,
       activePlan,
+      canonicalPlan,
       disruptionComparison,
       constraintStats,
+      customWeightsDraft,
+      customWeightsApplied: activeCustomWeights,
       isBooting,
       isPolling,
       pollingMessage,
       error,
       mockMode,
       setSelectedStrategy,
+      setCustomWeightsDraft,
       clearError,
-      refreshEvent,
       resetDemo,
       runSolve,
       runRsvpPatch,
@@ -458,16 +542,19 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
       lastAddedPartyIds,
       addedIdSet,
       selectedStrategy,
+      canonicalStrategy,
       activePlan,
+      canonicalPlan,
       disruptionComparison,
       constraintStats,
+      customWeightsDraft,
+      activeCustomWeights,
       isBooting,
       isPolling,
       pollingMessage,
       error,
       mockMode,
       clearError,
-      refreshEvent,
       resetDemo,
       runSolve,
       runRsvpPatch,

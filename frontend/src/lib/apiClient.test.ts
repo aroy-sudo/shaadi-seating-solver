@@ -4,6 +4,7 @@ import {
   getEventState,
   getJobStatus,
   loadEventWithAutoSeed,
+  pollJobUntilDone,
   seedDemoEvent,
   startRsvpPatchJob,
   startSolveJob,
@@ -258,5 +259,63 @@ describe("Seam 1: apiClient + mockSolver lifecycle", () => {
       "https://api.example.com/events/winter-wedding-demo-400/jobs/job-1",
       expect.objectContaining({ signal: ac.signal })
     );
+  });
+
+  it("retries once cleanly when pollJobUntilDone encounters a transient 5xx poll error", async () => {
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCK", "false");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.com");
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ error: "Transient 503", code: "STEP_FUNCTIONS_ERROR" }),
+          { status: 503, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            eventId: DEFAULT_EVENT_ID,
+            jobId: "job-retry",
+            mode: "INITIAL",
+            status: "SUCCEEDED",
+            executionArn: "arn:aws:states:us-east-1:123:execution:x",
+            selectedStrategy: "BALANCED",
+            createdAt: "2026-12-17T12:00:00Z",
+            completedAt: "2026-12-17T12:00:03Z",
+            timingsMs: { validate: 100, solve: 500, evaluate: 100, total: 700 },
+            candidates: {},
+            changeDiff: null,
+            explanations: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const job = await pollJobUntilDone(DEFAULT_EVENT_ID, "job-retry", undefined, 1, 5);
+    expect(job.status).toBe("SUCCEEDED");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("assigns symmetric move reasons to both sides of a new conflict and generates distinct jobIds within 1ms", async () => {
+    vi.useFakeTimers();
+    const initial = await getEventState(DEFAULT_EVENT_ID);
+    const a1 = await startSolveJob(DEFAULT_EVENT_ID, { mode: "INITIAL" });
+    const a2 = await startSolveJob(DEFAULT_EVENT_ID, { mode: "INITIAL" });
+    expect(a1.jobId).not.toBe(a2.jobId);
+
+    // Trigger conflict between P003 (pinned T04) and P008 (co-seated at T04) -> P008 must move with reason
+    const patchAccepted = await startRsvpPatchJob(DEFAULT_EVENT_ID, {
+      baseJobId: initial.activeJob!.jobId,
+      newConflicts: [["P008", "P003"]],
+    });
+    vi.advanceTimersByTime(2000);
+    const job = await getJobStatus(DEFAULT_EVENT_ID, patchAccepted.jobId);
+    expect(job.status).toBe("SUCCEEDED");
+    const move = job.changeDiff?.moves.find((m) => m.partyId === "P008");
+    expect(move).toBeDefined();
+    expect(move?.reason.toLowerCase()).toContain("feud");
   });
 });

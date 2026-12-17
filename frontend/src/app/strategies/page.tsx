@@ -27,12 +27,51 @@ const WEIGHT_PRESETS = [
   { label: "VIP Front Row (25/25/50)", w: 25, f: 25, v: 50 },
 ];
 
+function normalizeWeights(w: number, f: number, v: number) {
+  const rawTotal = w + f + v;
+  if (rawTotal <= 0) {
+    return {
+      rawTotal: 0,
+      pctWarmth: 0,
+      pctFamily: 0,
+      pctVip: 0,
+      normWarmth: 0,
+      normFamily: 0,
+      normVip: 0,
+    };
+  }
+  const pctWarmth = Math.round((w / rawTotal) * 100);
+  const pctFamily = Math.min(
+    100 - pctWarmth,
+    Math.round((f / rawTotal) * 100)
+  );
+  const pctVip = Math.max(0, 100 - pctWarmth - pctFamily);
+
+  const wMilli = Math.round((w / rawTotal) * 1000);
+  const fMilli = Math.min(1000 - wMilli, Math.round((f / rawTotal) * 1000));
+  const vMilli = Math.max(0, 1000 - wMilli - fMilli);
+
+  return {
+    rawTotal,
+    pctWarmth,
+    pctFamily,
+    pctVip,
+    normWarmth: wMilli / 1000,
+    normFamily: fMilli / 1000,
+    normVip: vMilli / 1000,
+  };
+}
+
 export default function StrategiesPage() {
   const {
     event,
     activeJob,
     activePlan,
     lastAddedPartyIds,
+    constraintStats,
+    customWeightsDraft,
+    customWeightsApplied,
+    setCustomWeightsDraft,
     selectedStrategy,
     setSelectedStrategy,
     isPolling,
@@ -42,28 +81,24 @@ export default function StrategiesPage() {
   const [lens, setLens] = useState<FloorplanLens>("THERMAL");
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
 
-  const [warmthWeight, setWarmthWeight] = useState(40);
-  const [familyWeight, setFamilyWeight] = useState(40);
-  const [vipWeight, setVipWeight] = useState(20);
-
   if (!event) return null;
 
-  const totalGuests = event.parties.reduce((s, p) => s + p.size, 0);
+  const { warmth: warmthWeight, family: familyWeight, vip: vipWeight } =
+    customWeightsDraft;
+
+  const totalGuests =
+    constraintStats?.totalGuests ??
+    event.parties.reduce((s, p) => s + p.size, 0);
   const candidates = activeJob ? Object.values(activeJob.candidates) : [];
-  const rawTotal = warmthWeight + familyWeight + vipWeight;
-
-  const normWarmth =
-    rawTotal > 0 ? Number((warmthWeight / rawTotal).toFixed(3)) : 0;
-  const normFamily =
-    rawTotal > 0 ? Number((familyWeight / rawTotal).toFixed(3)) : 0;
-  const normVip =
-    rawTotal > 0 ? Number((vipWeight / rawTotal).toFixed(3)) : 0;
-
-  const pctWarmth =
-    rawTotal > 0 ? Math.round((warmthWeight / rawTotal) * 100) : 0;
-  const pctFamily =
-    rawTotal > 0 ? Math.round((familyWeight / rawTotal) * 100) : 0;
-  const pctVip = rawTotal > 0 ? Math.max(0, 100 - pctWarmth - pctFamily) : 0;
+  const {
+    rawTotal,
+    normWarmth,
+    normFamily,
+    normVip,
+    pctWarmth,
+    pctFamily,
+    pctVip,
+  } = normalizeWeights(warmthWeight, familyWeight, vipWeight);
 
   const handleSolveWithWeights = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,8 +110,19 @@ export default function StrategiesPage() {
     });
   };
 
+  const rawCustomLine = activeJob?.explanations.find((line) =>
+    line.startsWith("Weights applied:")
+  );
+  const hasCustomWeightsApplied = Boolean(
+    customWeightsApplied ||
+      (rawCustomLine &&
+        !rawCustomLine.includes("Warmth 40% / Family 40% / VIP 20%"))
+  );
+
   const gridColsClass =
-    candidates.length === 2
+    candidates.length === 1
+      ? "grid-cols-1 max-w-xl"
+      : candidates.length === 2
       ? "grid-cols-1 md:grid-cols-2"
       : "grid-cols-1 md:grid-cols-3";
 
@@ -146,7 +192,9 @@ export default function StrategiesPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="inline-block rounded-full bg-[#fef5e2] border border-[#efd29a] px-2 py-0.5 text-[10px] font-semibold text-[#8a5105] mb-1.5">
-                          {meta?.badge ?? plan.strategy}
+                          {plan.strategy === "BALANCED" && hasCustomWeightsApplied
+                            ? "Custom Weights Applied"
+                            : meta?.badge ?? plan.strategy}
                         </span>
                         <h2 className="text-sm font-bold text-[#0d2824]">
                           {meta?.title ?? plan.strategy}
@@ -233,11 +281,13 @@ export default function StrategiesPage() {
                   <button
                     key={preset.label}
                     type="button"
-                    onClick={() => {
-                      setWarmthWeight(preset.w);
-                      setFamilyWeight(preset.f);
-                      setVipWeight(preset.v);
-                    }}
+                    onClick={() =>
+                      setCustomWeightsDraft({
+                        warmth: preset.w,
+                        family: preset.f,
+                        vip: preset.v,
+                      })
+                    }
                     className="tactile-btn rounded-full border border-[var(--border-subtle)] bg-[#f8f5ee] px-2.5 py-1 text-[11px] font-medium text-[#0d2824] hover:bg-[#fef5e2] hover:border-[#c27d18]"
                   >
                     {preset.label}
@@ -264,7 +314,12 @@ export default function StrategiesPage() {
                     min={0}
                     max={100}
                     value={warmthWeight}
-                    onChange={(e) => setWarmthWeight(Number(e.target.value))}
+                    onChange={(e) =>
+                      setCustomWeightsDraft({
+                        ...customWeightsDraft,
+                        warmth: Number(e.target.value),
+                      })
+                    }
                     className="w-full accent-[#c27d18]"
                   />
                 </div>
@@ -287,7 +342,12 @@ export default function StrategiesPage() {
                     min={0}
                     max={100}
                     value={familyWeight}
-                    onChange={(e) => setFamilyWeight(Number(e.target.value))}
+                    onChange={(e) =>
+                      setCustomWeightsDraft({
+                        ...customWeightsDraft,
+                        family: Number(e.target.value),
+                      })
+                    }
                     className="w-full accent-[#294c7a]"
                   />
                 </div>
@@ -310,7 +370,12 @@ export default function StrategiesPage() {
                     min={0}
                     max={100}
                     value={vipWeight}
-                    onChange={(e) => setVipWeight(Number(e.target.value))}
+                    onChange={(e) =>
+                      setCustomWeightsDraft({
+                        ...customWeightsDraft,
+                        vip: Number(e.target.value),
+                      })
+                    }
                     className="w-full accent-[#8e2638]"
                   />
                 </div>

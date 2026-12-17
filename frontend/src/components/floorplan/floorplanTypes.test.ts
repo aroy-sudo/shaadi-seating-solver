@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_EVENT_400, SAMPLE_JOB_RESULT } from "@/lib/contracts";
-import { buildFeudArcs, computeTrimmedMoveArrow } from "./floorplanTypes";
+import { buildFeudArcs, buildMoveArcs, computeTrimmedMoveArrow } from "./floorplanTypes";
 
 describe("Floorplan geometry & feud arc visibility", () => {
   const tablesById = new Map(SAMPLE_EVENT_400.tables.map((t) => [t.tableId, t]));
@@ -44,5 +44,58 @@ describe("Floorplan geometry & feud arc visibility", () => {
     expect(arcs).toHaveLength(8);
     expect(arcs.some((a) => a.emphasized)).toBe(true);
     expect(arcs.some((a) => !a.emphasized)).toBe(true);
+  });
+
+  it("offsets multiple feud arcs sharing the same two tables so lines do not overlap", () => {
+    const customEvent = {
+      ...SAMPLE_EVENT_400,
+      parties: [
+        { ...SAMPLE_EVENT_400.parties[0], partyId: "P1", mustAvoid: ["P2"] },
+        { ...SAMPLE_EVENT_400.parties[1], partyId: "P2", mustAvoid: ["P1"] },
+        { ...SAMPLE_EVENT_400.parties[2], partyId: "P3", mustAvoid: ["P4"] },
+        { ...SAMPLE_EVENT_400.parties[3], partyId: "P4", mustAvoid: ["P3"] },
+      ],
+    };
+    const arcs = buildFeudArcs(
+      customEvent,
+      { P1: "T01", P3: "T01", P2: "T05", P4: "T05" },
+      tablesById,
+      "FEUDS_MOVES",
+      null
+    );
+    expect(arcs).toHaveLength(2);
+    expect(arcs[0].arrow.pathD).not.toBe(arcs[1].arrow.pathD);
+  });
+
+  it("precomputes distinct move arcs for reciprocal table swaps cleanly outside render", () => {
+    const moveArcs = buildMoveArcs(
+      {
+        newGuestsSeated: 0,
+        existingGuestsMoved: 10,
+        existingPartiesMoved: 2,
+        escalationTriggered: false,
+        moves: [
+          {
+            partyId: "P005",
+            partyName: "Rajesh",
+            size: 5,
+            fromTableId: "T08",
+            toTableId: "T23",
+            reason: "Wheelchair",
+          },
+          {
+            partyId: "P082",
+            partyName: "Ashok",
+            size: 5,
+            fromTableId: "T23",
+            toTableId: "T08",
+            reason: "Swap",
+          },
+        ],
+      },
+      tablesById
+    );
+    expect(moveArcs).toHaveLength(2);
+    expect(moveArcs[0].arrow.pathD).not.toBe(moveArcs[1].arrow.pathD);
   });
 });

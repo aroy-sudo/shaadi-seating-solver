@@ -40,6 +40,11 @@ body {
   color: #0d2824;
 }
 
+:focus-visible {
+  outline: 2px solid #c27d18;
+  outline-offset: 2px;
+}
+
 .font-mono {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -90,6 +95,14 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   .tactile-btn,
   .popover-enter,
   .svg-pulse-ring {

@@ -1,5 +1,6 @@
-import type { ShaadiEvent, Table } from "@/lib/contracts";
-import { getMacroSideColor, type TableOccupancySummary } from "@/lib/theme";
+import type { ChangeDiff, MoveRecord, ShaadiEvent, Table } from "@/lib/contracts";
+import type { TableOccupancySummary } from "@/lib/seatingUtils";
+import { getMacroSideColor } from "@/lib/theme";
 
 export type FloorplanLens =
   | "THERMAL"
@@ -7,14 +8,10 @@ export type FloorplanLens =
   | "ACCESSIBILITY"
   | "FEUDS_MOVES";
 
-export interface FeudArc {
-  key: string;
-  from: Table;
-  to: Table;
-  partyAName: string;
-  partyBName: string;
-  sameTableCollision: boolean;
-  emphasized: boolean;
+export interface RepairFlags {
+  isMovedTo: boolean;
+  isMovedFrom: boolean;
+  hasNewParty: boolean;
 }
 
 export interface TrimmedMoveArrow {
@@ -27,15 +24,30 @@ export interface TrimmedMoveArrow {
   pathD: string;
 }
 
+export interface FeudArc {
+  key: string;
+  from: Table;
+  to: Table;
+  sameTableCollision: boolean;
+  emphasized: boolean;
+  arrow: TrimmedMoveArrow;
+}
+
+export interface MoveArc {
+  key: string;
+  move: MoveRecord;
+  fromTable: Table;
+  toTable: Table;
+  arrow: TrimmedMoveArrow;
+}
+
 const TABLE_ARROW_TRIM_RADIUS = 41;
 
 export function getTableVisualStyle(
   table: Table,
   summary: TableOccupancySummary | undefined,
   lens: FloorplanLens,
-  isMovedTo: boolean,
-  isMovedFrom: boolean,
-  hasNewParty: boolean
+  repair: RepairFlags
 ): { ringStroke: string; circleFill: string } {
   const seatsUsed = summary?.seatsUsed ?? 0;
   if (seatsUsed > table.capacity) {
@@ -86,17 +98,17 @@ export function getTableVisualStyle(
   if (lens === "FEUDS_MOVES") {
     return {
       ringStroke:
-        isMovedTo || hasNewParty
+        repair.isMovedTo || repair.hasNewParty
           ? "#047857"
-          : isMovedFrom
+          : repair.isMovedFrom
           ? "#c27d18"
           : summary?.hasFeudMember
           ? "#8e2638"
           : "#989082",
       circleFill:
-        isMovedTo || hasNewParty
+        repair.isMovedTo || repair.hasNewParty
           ? "#e6f8ef"
-          : isMovedFrom
+          : repair.isMovedFrom
           ? "#fff7e3"
           : "#ffffff",
     };
@@ -165,6 +177,7 @@ export function buildFeudArcs(
   spotlightFeudPartyIds?: Set<string>
 ): FeudArc[] {
   const seen = new Set<string>();
+  const pairCounts = new Map<string, number>();
   const arcs: FeudArc[] = [];
   const partiesById = new Map(event.parties.map((p) => [p.partyId, p]));
 
@@ -191,7 +204,7 @@ export function buildFeudArcs(
           spotlightFeudPartyIds?.has(enemyId)
       );
 
-      // Show focused/colliding arcs on any lens, and show ALL 8 separated pairs on FEUDS_MOVES
+      // Show focused/colliding arcs on any lens, and show ALL separated pairs on FEUDS_MOVES
       if (!sameTableCollision && !isFocused && lens !== "FEUDS_MOVES") {
         continue;
       }
@@ -201,16 +214,56 @@ export function buildFeudArcs(
         isFocused ||
         (lens === "FEUDS_MOVES" && !focusTableId && isSpotlightedFeud);
 
+      const [canonFrom, canonTo] =
+        tableA.tableId <= tableB.tableId ? [tableA, tableB] : [tableB, tableA];
+      const pairKey = `${canonFrom.tableId}|${canonTo.tableId}`;
+      const feudIndex = pairCounts.get(pairKey) ?? 0;
+      pairCounts.set(pairKey, feudIndex + 1);
+
       arcs.push({
         key,
-        from: tableA,
-        to: tableB,
-        partyAName: party.name,
-        partyBName: enemy.name,
+        from: canonFrom,
+        to: canonTo,
         sameTableCollision,
         emphasized,
+        arrow: computeTrimmedMoveArrow(canonFrom, canonTo, feudIndex, false),
       });
     }
   }
+  return arcs;
+}
+
+/** Precomputes non-overlapping Bezier move arcs from a ChangeDiff outside SVG render. */
+export function buildMoveArcs(
+  changeDiff: ChangeDiff | null | undefined,
+  tablesById: Map<string, Table>
+): MoveArc[] {
+  if (!changeDiff || changeDiff.moves.length === 0) return [];
+
+  const moveDirectionSet = new Set(
+    changeDiff.moves.map((m) => `${m.fromTableId}->${m.toTableId}`)
+  );
+  const routeCounts = new Map<string, number>();
+  const arcs: MoveArc[] = [];
+
+  for (const move of changeDiff.moves) {
+    const fromTable = tablesById.get(move.fromTableId);
+    const toTable = tablesById.get(move.toTableId);
+    if (!fromTable || !toTable) continue;
+
+    const routeKey = `${move.fromTableId}->${move.toTableId}`;
+    const count = routeCounts.get(routeKey) ?? 0;
+    routeCounts.set(routeKey, count + 1);
+
+    const isSwap = moveDirectionSet.has(`${move.toTableId}->${move.fromTableId}`);
+    arcs.push({
+      key: `${move.partyId}-${move.fromTableId}-${move.toTableId}`,
+      move,
+      fromTable,
+      toTable,
+      arrow: computeTrimmedMoveArrow(fromTable, toTable, count, isSwap),
+    });
+  }
+
   return arcs;
 }

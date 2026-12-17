@@ -2,8 +2,7 @@
 
 import React, { useMemo } from "react";
 import type { CandidatePlan, ShaadiEvent } from "@/lib/contracts";
-import { partySeatCost } from "@/lib/seatingUtils";
-import { buildTableSummaries } from "@/lib/theme";
+import { buildTableSummaries, partySeatCost } from "@/lib/seatingUtils";
 
 export function PrintableTableCards({
   event,
@@ -48,7 +47,7 @@ export function PrintableTableCards({
             <ul className="space-y-0.5 text-[11px]">
               {s.parties.map((p) => (
                 <li key={p.partyId}>
-                  • {p.name} ({partySeatCost(p)}s)
+                  • {p.name} ({partySeatCost(p)} Seat Cost)
                 </li>
               ))}
             </ul>

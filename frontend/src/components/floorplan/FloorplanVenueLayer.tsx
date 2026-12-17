@@ -1,12 +1,8 @@
 "use client";
 
 import React from "react";
-import type { ChangeDiff, ShaadiEvent, Table } from "@/lib/contracts";
-import {
-  computeTrimmedMoveArrow,
-  type FeudArc,
-  type FloorplanLens,
-} from "./floorplanTypes";
+import type { ShaadiEvent } from "@/lib/contracts";
+import type { FloorplanLens } from "./floorplanTypes";
 
 interface FloorplanVenueLayerProps {
   event: ShaadiEvent;
@@ -149,17 +145,17 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
               strokeDasharray="6 4"
             />
             <rect
-              x={centerX - 38}
+              x={centerX - 26}
               y={doorY - 3}
-              width="76"
+              width="52"
               height="6"
               fill="#fffdf9"
             />
             <path
-              d={`M ${centerX - 34} ${doorY} A 34 34 0 0 1 ${centerX} ${
-                doorY - 34
-              } M ${centerX + 34} ${doorY} A 34 34 0 0 0 ${centerX} ${
-                doorY - 34
+              d={`M ${centerX - 22} ${doorY} A 22 22 0 0 1 ${centerX} ${
+                doorY - 22
+              } M ${centerX + 22} ${doorY} A 22 22 0 0 0 ${centerX} ${
+                doorY - 22
               }`}
               fill="none"
               stroke="#2c7596"
@@ -167,24 +163,24 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
               strokeDasharray="3 2"
             />
             <line
-              x1={centerX - 34}
+              x1={centerX - 22}
               y1={doorY}
-              x2={centerX - 34}
-              y2={doorY - 22}
+              x2={centerX - 22}
+              y2={doorY - 16}
               stroke="#195978"
               strokeWidth="2.2"
               strokeLinecap="round"
             />
             <line
-              x1={centerX + 34}
+              x1={centerX + 22}
               y1={doorY}
-              x2={centerX + 34}
-              y2={doorY - 22}
+              x2={centerX + 22}
+              y2={doorY - 16}
               stroke="#195978"
               strokeWidth="2.2"
               strokeLinecap="round"
             />
-            <g transform={`translate(${centerX - 118}, ${dz.y + dz.height - 25})`}>
+            <g transform={`translate(${centerX - 116}, ${dz.y + dz.height - 36})`}>
               <path
                 d="M0 -5.5 V5.5 M-4.8 -2.8 L4.8 2.8 M-4.8 2.8 L4.8 -2.8"
                 stroke="#0c4a6e"
@@ -193,10 +189,10 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
               />
             </g>
             <text
-              x={centerX + 6}
-              y={dz.y + dz.height - 20}
+              x={centerX + 8}
+              y={dz.y + dz.height - 31}
               textAnchor="middle"
-              fontSize="14"
+              fontSize="13.5"
               fontWeight="700"
               fill="#0c4a6e"
             >
@@ -296,178 +292,5 @@ export function FloorplanVenueLayer({ event, lens }: FloorplanVenueLayerProps) {
         </text>
       </g>
     </>
-  );
-}
-
-interface FloorplanOverlayLayerProps {
-  lens: FloorplanLens;
-  feudArcs: FeudArc[];
-  changeDiff?: ChangeDiff | null;
-  highlightedMovePartyId?: string | null;
-  focusTableId?: string | null;
-  addedTableIds: Set<string>;
-  tablesById: Map<string, Table>;
-}
-
-/**
- * Topmost SVG vector layer rendered AFTER FloorplanTableNode items so curved
- * feud separations, trimmed move arrowheads, and +NEW badges never occlude
- * behind opaque table circles.
- */
-export function FloorplanOverlayLayer({
-  lens,
-  feudArcs,
-  changeDiff,
-  highlightedMovePartyId,
-  focusTableId,
-  addedTableIds,
-  tablesById,
-}: FloorplanOverlayLayerProps) {
-  const routeCounts = new Map<string, number>();
-  const moveDirectionSet = new Set(
-    changeDiff?.moves.map((m) => `${m.fromTableId}->${m.toTableId}`) ?? []
-  );
-
-  return (
-    <g className="pointer-events-none">
-      {/* Feud Separation & Collision Arcs */}
-      {feudArcs.map((arc) => {
-        if (arc.sameTableCollision) {
-          return (
-            <circle
-              key={arc.key}
-              cx={arc.from.x}
-              cy={arc.from.y}
-              r="50"
-              fill="none"
-              stroke="#b91c1c"
-              strokeWidth="3.5"
-            />
-          );
-        }
-
-        const arrow = computeTrimmedMoveArrow(arc.from, arc.to, 0, false);
-        const mx = (arrow.startX + arrow.endX) / 2;
-        const my = (arrow.startY + arrow.endY) / 2;
-        const labelX = (mx + arrow.ctrlX) / 2;
-        const labelY = (my + arrow.ctrlY) / 2;
-
-        return (
-          <g key={arc.key}>
-            <path
-              d={arrow.pathD}
-              fill="none"
-              stroke="#b91c1c"
-              strokeWidth={arc.emphasized ? "2.8" : "1.6"}
-              strokeDasharray="6 4"
-              opacity={arc.emphasized ? 0.88 : 0.3}
-            />
-            {arc.emphasized && focusTableId && (
-              <g transform={`translate(${labelX}, ${labelY})`}>
-                <rect
-                  x="-54"
-                  y="-10"
-                  width="108"
-                  height="20"
-                  rx="10"
-                  fill="#8e2638"
-                  stroke="#fffdf9"
-                  strokeWidth="1.2"
-                />
-                <text
-                  x="0"
-                  y="3.5"
-                  textAnchor="middle"
-                  fontSize="9.5"
-                  fontWeight="700"
-                  fill="#fffdf9"
-                >
-                  {arc.from.tableId} ≠ {arc.to.tableId} Feud
-                </text>
-              </g>
-            )}
-          </g>
-        );
-      })}
-
-      {/* Un-occluded Live Late-RSVP Repair Move Arrows */}
-      {lens === "FEUDS_MOVES" &&
-        changeDiff &&
-        changeDiff.moves.map((move) => {
-          const fromT = tablesById.get(move.fromTableId);
-          const toT = tablesById.get(move.toTableId);
-          if (!fromT || !toT) return null;
-
-          const routeKey = `${move.fromTableId}->${move.toTableId}`;
-          const count = routeCounts.get(routeKey) ?? 0;
-          routeCounts.set(routeKey, count + 1);
-          const isSwap = moveDirectionSet.has(
-            `${move.toTableId}->${move.fromTableId}`
-          );
-
-          const arrow = computeTrimmedMoveArrow(fromT, toT, count, isSwap);
-
-          const isEmphasized =
-            highlightedMovePartyId === move.partyId ||
-            focusTableId === move.fromTableId ||
-            focusTableId === move.toTableId;
-          const hasFocusFilter = Boolean(
-            highlightedMovePartyId || focusTableId
-          );
-          const manyMoves = changeDiff.moves.length > 6;
-          const baseOpacity = isEmphasized
-            ? 1
-            : hasFocusFilter
-            ? 0.2
-            : manyMoves
-            ? 0.52
-            : 0.94;
-
-          return (
-            <path
-              key={`${move.partyId}-${move.fromTableId}-${move.toTableId}`}
-              d={arrow.pathD}
-              fill="none"
-              stroke={isEmphasized ? "#c27d18" : "#047857"}
-              strokeWidth={isEmphasized ? "3.6" : "2.8"}
-              strokeLinecap="round"
-              markerEnd={
-                isEmphasized ? "url(#move-arrow-active)" : "url(#move-arrow)"
-              }
-              opacity={baseOpacity}
-            />
-          );
-        })}
-
-      {/* Newly Seated Late-RSVP Pill Badges (Ensures Preset #1 destination pops unmistakably) */}
-      {Array.from(addedTableIds).map((tid) => {
-        const table = tablesById.get(tid);
-        if (!table) return null;
-        return (
-          <g key={`new-${tid}`} transform={`translate(${table.x}, ${table.y - 48})`}>
-            <rect
-              x="-24"
-              y="-10"
-              width="48"
-              height="18"
-              rx="9"
-              fill="#047857"
-              stroke="#fffdf9"
-              strokeWidth="1.5"
-            />
-            <text
-              x="0"
-              y="2.5"
-              textAnchor="middle"
-              fontSize="9.5"
-              fontWeight="800"
-              fill="#ffffff"
-            >
-              +NEW
-            </text>
-          </g>
-        );
-      })}
-    </g>
   );
 }

@@ -1,41 +1,29 @@
-import { ApiRequestError } from "./errors";
-import {
-  SAMPLE_EVENT_400,
-  type GetEventResponse,
-  type JobAcceptedResponse,
-  type RsvpPatchRequest,
-  type SeatingJob,
-  type ShaadiEvent,
-  type SolveRequest,
+import { SAMPLE_EVENT_400 } from "./contracts";
+import type {
+  GetEventResponse,
+  JobAcceptedResponse,
+  Party,
+  RsvpPatchRequest,
+  SeatingJob,
+  ShaadiEvent,
+  SolveRequest,
 } from "./contracts";
-import { partySeatCost, resolveCandidatePlan } from "./seatingUtils";
-import { computeMetrics, greedySolve, patchFromBase } from "./mock/solverEngine";
+import { ApiRequestError } from "./errors";
+import { greedySolve, patchFromBase } from "./mock/solverEngine";
 import {
   clone,
   enqueueMockJob,
   ensureMockInitialized,
   mockStore,
+  nextMockJobId,
   persistMockStore,
-  resetMockStoreForTests,
   resolveMockJob,
 } from "./mock/store";
+import { resolveCandidatePlan } from "./seatingUtils";
 
-export { computeMetrics, resetMockStoreForTests };
-export const seatCost = partySeatCost;
+export { resetMockStoreForTests } from "./mock/store";
 
-export async function mockSeedDemo(): Promise<ShaadiEvent> {
-  mockStore.event = clone(SAMPLE_EVENT_400);
-  mockStore.event.activeJobId = null;
-  mockStore.event.updatedAt = new Date().toISOString();
-  mockStore.jobs = {};
-  mockStore.initialized = true;
-  mockStore.dirty = false;
-  persistMockStore();
-  return clone(mockStore.event);
-}
-
-export async function mockGetEvent(eventId: string): Promise<GetEventResponse> {
-  ensureMockInitialized();
+function assertMockEvent(eventId: string): void {
   if (eventId !== mockStore.event.eventId) {
     throw new ApiRequestError(
       `Event ${eventId} not found`,
@@ -43,9 +31,45 @@ export async function mockGetEvent(eventId: string): Promise<GetEventResponse> {
       "EVENT_NOT_FOUND"
     );
   }
-  const activeJobId = mockStore.event.activeJobId;
-  const entry = activeJobId ? mockStore.jobs[activeJobId] : undefined;
-  const activeJob = entry ? resolveMockJob(entry) : null;
+}
+
+function assertValidPartyCounts(
+  party: Pick<Party, "partyId" | "size" | "elders" | "wheelchairs">
+): void {
+  if (
+    party.size < 1 ||
+    party.elders < 0 ||
+    party.wheelchairs < 0 ||
+    party.elders > party.size ||
+    party.wheelchairs > party.size
+  ) {
+    throw new ApiRequestError(
+      `Invalid guest/elder/wheelchair counts on ${party.partyId}`,
+      400,
+      "VALIDATION_ERROR"
+    );
+  }
+}
+
+export async function mockSeedDemo(): Promise<ShaadiEvent> {
+  const seeded = clone(SAMPLE_EVENT_400);
+  seeded.activeJobId = null;
+  seeded.updatedAt = new Date().toISOString();
+  mockStore.event = seeded;
+  mockStore.jobs = {};
+  mockStore.initialized = true;
+  persistMockStore();
+  return clone(mockStore.event);
+}
+
+export async function mockGetEvent(eventId: string): Promise<GetEventResponse> {
+  ensureMockInitialized();
+  assertMockEvent(eventId);
+  const activeId = mockStore.event.activeJobId;
+  const activeJob =
+    activeId && mockStore.jobs[activeId]
+      ? resolveMockJob(mockStore.jobs[activeId])
+      : null;
   return {
     event: clone(mockStore.event),
     activeJob,
@@ -57,15 +81,9 @@ export async function mockTriggerSolve(
   req: SolveRequest = {}
 ): Promise<JobAcceptedResponse> {
   ensureMockInitialized();
-  if (eventId !== mockStore.event.eventId) {
-    throw new ApiRequestError(
-      `Event ${eventId} not found`,
-      404,
-      "EVENT_NOT_FOUND"
-    );
-  }
+  assertMockEvent(eventId);
 
-  const jobId = `job-${Date.now()}-mock`;
+  const jobId = nextMockJobId("mock");
   const executionArn = `arn:aws:states:us-east-1:123456789012:execution:ShaadiSolverSM:${jobId}`;
   const now = new Date().toISOString();
 
@@ -98,6 +116,12 @@ export async function mockTriggerSolve(
   );
   const balancedPlan = greedySolve(mockStore.event, weights, "BALANCED");
 
+  const candidates = {
+    WARMTH_FIRST: warmthPlan,
+    FAMILY_FIRST: familyPlan,
+    BALANCED: balancedPlan,
+  };
+
   const preferredBest = req.customWeights
     ? balancedPlan
     : balancedPlan.hardViolations === 0
@@ -109,7 +133,14 @@ export async function mockTriggerSolve(
         return b.score - a.score;
       })[0];
 
-  const failed = preferredBest.hardViolations > 0;
+  const anyViolation = Object.values(candidates).some(
+    (plan) => plan.hardViolations > 0
+  );
+  const failed = anyViolation || preferredBest.hardViolations > 0;
+  const maxViolations = Math.max(
+    ...Object.values(candidates).map((c) => c.hardViolations)
+  );
+
   const finalJob: SeatingJob = {
     eventId,
     jobId,
@@ -120,11 +151,7 @@ export async function mockTriggerSolve(
     createdAt: now,
     completedAt: new Date(Date.now() + 1450).toISOString(),
     timingsMs: { validate: 112, solve: 1180, evaluate: 158, total: 1450 },
-    candidates: {
-      WARMTH_FIRST: warmthPlan,
-      FAMILY_FIRST: familyPlan,
-      BALANCED: balancedPlan,
-    },
+    candidates,
     changeDiff: null,
     explanations: [
       `Solved ${mockStore.event.parties.reduce((s, p) => s + p.size, 0)} guests across ${mockStore.event.parties.length} parties with ${preferredBest.hardViolations} hard constraint violations.`,
@@ -132,7 +159,7 @@ export async function mockTriggerSolve(
       `${preferredBest.strategy} achieved ${preferredBest.metrics.eldersInWarmZonePct}% elders in warm zones and ${preferredBest.metrics.familyCohesionPct}% family cohesion.`,
     ],
     errorMessage: failed
-      ? `Solver finished with ${preferredBest.hardViolations} hard constraint violation(s). Reset demo or adjust pins/capacity.`
+      ? `Solver finished with ${maxViolations} hard constraint violation(s). Reset demo or adjust pins/capacity.`
       : null,
   };
 
@@ -149,13 +176,8 @@ export async function mockTriggerRsvpPatch(
   req: RsvpPatchRequest
 ): Promise<JobAcceptedResponse> {
   ensureMockInitialized();
-  if (eventId !== mockStore.event.eventId) {
-    throw new ApiRequestError(
-      `Event ${eventId} not found`,
-      404,
-      "EVENT_NOT_FOUND"
-    );
-  }
+  assertMockEvent(eventId);
+
   const baseEntry = mockStore.jobs[req.baseJobId];
   if (!baseEntry) {
     throw new ApiRequestError(
@@ -191,19 +213,7 @@ export async function mockTriggerRsvpPatch(
           "VALIDATION_ERROR"
         );
       }
-      if (
-        np.size < 1 ||
-        np.elders < 0 ||
-        np.wheelchairs < 0 ||
-        np.elders > np.size ||
-        np.wheelchairs > np.size
-      ) {
-        throw new ApiRequestError(
-          `Invalid guest/elder/wheelchair counts on ${np.partyId}`,
-          400,
-          "VALIDATION_ERROR"
-        );
-      }
+      assertValidPartyCounts(np);
       const cloned = clone(np);
       nextEvent.parties.push(cloned);
       partiesById.set(cloned.partyId, cloned);
@@ -236,19 +246,7 @@ export async function mockTriggerRsvpPatch(
       const oldSize = existing.size;
       const oldPin = existing.pinnedTableId;
       Object.assign(existing, patch);
-      if (
-        existing.size < 1 ||
-        existing.elders < 0 ||
-        existing.wheelchairs < 0 ||
-        existing.elders > existing.size ||
-        existing.wheelchairs > existing.size
-      ) {
-        throw new ApiRequestError(
-          `Invalid guest/elder/wheelchair counts on ${existing.partyId}`,
-          400,
-          "VALIDATION_ERROR"
-        );
-      }
+      assertValidPartyCounts(existing);
       if (existing.pinnedTableId && existing.pinnedTableId !== oldPin) {
         reasons.set(
           existing.partyId,
@@ -285,7 +283,12 @@ export async function mockTriggerRsvpPatch(
       }
       if (!a.mustAvoid.includes(bId)) a.mustAvoid.push(bId);
       if (!b.mustAvoid.includes(aId)) b.mustAvoid.push(aId);
-      reasons.set(bId, `Separated from ${a.name} due to newly added feud`);
+      if (!reasons.has(aId)) {
+        reasons.set(aId, `Separated from ${b.name} due to newly added feud`);
+      }
+      if (!reasons.has(bId)) {
+        reasons.set(bId, `Separated from ${a.name} due to newly added feud`);
+      }
     }
   }
 
@@ -302,7 +305,7 @@ export async function mockTriggerRsvpPatch(
     "BALANCED"
   );
 
-  const jobId = `job-${Date.now()}-rsvp`;
+  const jobId = nextMockJobId("rsvp");
   const executionArn = `arn:aws:states:us-east-1:123456789012:execution:ShaadiSolverSM:${jobId}`;
   const now = new Date().toISOString();
   const patchFailed = patchPlan.hardViolations > 0;
@@ -311,7 +314,6 @@ export async function mockTriggerRsvpPatch(
     nextEvent.activeJobId = jobId;
     nextEvent.updatedAt = now;
     mockStore.event = nextEvent;
-    mockStore.dirty = true;
   }
 
   const runningJob: SeatingJob = {
@@ -358,8 +360,8 @@ export async function mockTriggerRsvpPatch(
           `Late-RSVP Patch applied: seated ${diff.newGuestsSeated} new guest(s) while moving only ${diff.existingPartiesMoved} existing part${diff.existingPartiesMoved === 1 ? "y" : "ies"} (${diff.existingGuestsMoved} guests).`,
           diff.escalationTriggered
             ? "Escalated from FAST_LOCAL_PATCH to FULL_MIN_DISRUPTION to guarantee 0 hard constraint violations."
-            : "Resolved via FAST_LOCAL_PATCH without triggering full-hall escalation.",
-          `Wheelchair compliance: ${patchPlan.metrics.wheelchairCompliancePct}% · Feud separation: ${patchPlan.metrics.feudsSeparatedPct}% · Elders in warm zone: ${patchPlan.metrics.eldersInWarmZonePct}%.`,
+            : "Resolved via FAST_LOCAL_PATCH without triggering an Initial Solve across the full hall.",
+          `Wheelchair Compliance: ${patchPlan.metrics.wheelchairCompliancePct}% · Feud separation: ${patchPlan.metrics.feudsSeparatedPct}% · Elders in warm zone: ${patchPlan.metrics.eldersInWarmZonePct}%.`,
         ],
     errorMessage: patchFailed
       ? "Cannot fit Late-RSVP Patch without violating capacity, wheelchair accessibility, pinned table, or feud rules."
@@ -374,13 +376,7 @@ export async function mockGetJob(
   jobId: string
 ): Promise<SeatingJob> {
   ensureMockInitialized();
-  if (eventId !== mockStore.event.eventId) {
-    throw new ApiRequestError(
-      `Event ${eventId} not found`,
-      404,
-      "EVENT_NOT_FOUND"
-    );
-  }
+  assertMockEvent(eventId);
   const entry = mockStore.jobs[jobId];
   if (!entry) {
     throw new ApiRequestError(`Job ${jobId} not found`, 404, "JOB_NOT_FOUND");

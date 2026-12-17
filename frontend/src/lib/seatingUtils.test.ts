@@ -6,6 +6,7 @@ import {
   computeDisruptionComparison,
   computeEventConstraintStats,
   exportSeatingCsv,
+  isDraughtTable,
 } from "./seatingUtils";
 
 describe("Seam 2: seatingUtils validation, explanations, CSV & disruption math", () => {
@@ -150,5 +151,8 @@ describe("Seam 2: seatingUtils validation, explanations, CSV & disruption math",
     expect(stats.warmDeficit).toBe(49);
     expect(stats.totalFeudPairs).toBe(8);
     expect(stats.eldersInDraughtCount).toBe(1);
+    expect(stats.firstDraughtElderTableId).toBe("T38");
+    expect(isDraughtTable(tablesById.get("T38")!)).toBe(true);
+    expect(isDraughtTable(tablesById.get("T05")!)).toBe(false);
   });
 });

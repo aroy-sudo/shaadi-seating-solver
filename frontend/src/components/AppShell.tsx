@@ -21,7 +21,11 @@ import {
   useDismissOnEscapeAndOutside,
 } from "@/components/HeaderPopovers";
 import { useShaadi } from "@/context/ShaadiProvider";
-import { STRATEGY_META } from "@/lib/theme";
+import {
+  DEFAULT_STRATEGY,
+  STRATEGY_META,
+  STRATEGY_ORDER,
+} from "@/lib/theme";
 
 const NAV_ITEMS = [
   { href: "/", label: "Wedding Hall", mobileLabel: "Hall", icon: LayoutGrid },
@@ -38,14 +42,6 @@ const NAV_ITEMS = [
     icon: SlidersHorizontal,
   },
   { href: "/guests", label: "Party Roster", mobileLabel: "Roster", icon: Users },
-];
-
-const STRATEGY_ORDER = [
-  "BALANCED",
-  "WARMTH_FIRST",
-  "FAMILY_FIRST",
-  "FAST_LOCAL_PATCH",
-  "FULL_MIN_DISRUPTION",
 ];
 
 function MandapCrest({ className = "h-7 w-7" }: { className?: string }) {
@@ -88,6 +84,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     lastJob,
     dismissedFailedJobId,
     activePlan,
+    constraintStats,
     selectedStrategy,
     setSelectedStrategy,
     isBooting,
@@ -103,16 +100,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [openPopover, setOpenPopover] = useState<
     "TELEMETRY" | "DEMO_GUIDE" | null
   >(null);
-  const popoverContainerRef = useRef<HTMLDivElement | null>(null);
+  const sidebarPopoverActionsRef = useRef<HTMLDivElement | null>(null);
+  const mobilePopoverActionsRef = useRef<HTMLDivElement | null>(null);
+  const activePopoverRef = useRef<HTMLDivElement | null>(null);
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
+
+  const handleClosePopover = (restoreFocus?: boolean) => {
+    setOpenPopover(null);
+    if (restoreFocus && lastTriggerRef.current) {
+      requestAnimationFrame(() => lastTriggerRef.current?.focus());
+    }
+  };
 
   useDismissOnEscapeAndOutside(
     openPopover !== null,
-    popoverContainerRef,
-    () => setOpenPopover(null)
+    [sidebarPopoverActionsRef, mobilePopoverActionsRef, activePopoverRef],
+    handleClosePopover
   );
 
   const totalGuests =
-    event?.parties.reduce((sum, p) => sum + p.size, 0) ?? 400;
+    constraintStats?.totalGuests ??
+    event?.parties.reduce((sum, p) => sum + p.size, 0) ??
+    400;
   const totalTables = event?.tables.length ?? 45;
   const jobForTelemetry = activeJob ?? lastJob;
   const showFailedState =
@@ -125,7 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         const ib = STRATEGY_ORDER.indexOf(b);
         return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
       })
-    : ["BALANCED", "WARMTH_FIRST", "FAMILY_FIRST"];
+    : [DEFAULT_STRATEGY, "WARMTH_FIRST", "FAMILY_FIRST"];
 
   const statusLabel = isPolling
     ? "SOLVING"
@@ -143,39 +152,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     href === "/" ? pathname === "/" : pathname?.startsWith(href);
 
   return (
-    <div
-      ref={popoverContainerRef}
-      className="min-h-screen flex flex-col lg:flex-row bg-[var(--bg-canvas)] text-[var(--ink-primary)]"
-    >
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       {/* Desktop Deep Peacock Emerald Command Rail */}
       <aside
         aria-label="Primary Workspace Navigation"
-        className="no-print hidden lg:flex lg:w-[224px] lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-screen bg-[var(--rail-bg)] text-[var(--rail-ink)] border-r border-[var(--rail-border)] select-none"
+        className="no-print hidden lg:flex lg:w-[236px] lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-screen bg-[var(--rail-bg)] text-[var(--rail-ink)] border-r border-[var(--rail-border)] select-none"
       >
         {/* Brand Header */}
         <Link
           href="/"
-          className="px-4 pt-5 pb-4 flex flex-col items-start gap-2 border-b border-[var(--rail-border)] hover:bg-[var(--rail-hover)] transition-colors"
+          className="px-4 pt-3.5 pb-3 flex flex-col items-start gap-1.5 border-b border-[var(--rail-border)] hover:bg-[var(--rail-hover)] transition-colors"
         >
           <div className="flex items-center gap-2.5">
-            <MandapCrest className="h-8 w-8 shrink-0" />
+            <MandapCrest className="h-7 w-7 shrink-0" />
             <div className="min-w-0">
-              <div className="text-base font-bold tracking-[-0.02em] text-[#f6f3ec] leading-tight">
+              <div className="text-[15px] font-bold tracking-[-0.02em] text-[#f6f3ec] leading-tight">
                 Shaadi Seating
               </div>
-              <div className="text-xs font-semibold text-[#e3b65b] leading-tight">
+              <div className="text-[11px] font-semibold text-[#e3b65b] leading-tight">
                 Solver Studio
               </div>
             </div>
           </div>
-          <p className="text-xs text-[var(--rail-muted)] leading-snug tabular-nums">
+          <p className="text-[11.5px] text-[var(--rail-muted)] leading-snug tabular-nums">
             {event?.name ?? "Rohan & Meera's Winter Wedding"} · {totalGuests}{" "}
             Guests · {totalTables} Tables
           </p>
         </Link>
 
         {/* Primary Navigation */}
-        <nav className="px-3 py-3.5 space-y-1">
+        <nav className="px-3 py-2.5 space-y-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isNavActive(item.href);
@@ -184,7 +190,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`tactile-btn flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium ${
+                className={`tactile-btn flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[13px] font-medium ${
                   active
                     ? "bg-[var(--rail-surface)] text-[#f6f3ec] shadow-[inset_0_0_0_1px_rgba(227,182,91,0.34)]"
                     : "text-[var(--rail-muted)] hover:bg-[var(--rail-hover)] hover:text-[#f6f3ec]"
@@ -202,12 +208,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* Live Strategy Profiles */}
-        <div className="px-3 pt-3.5 pb-3 border-t border-[var(--rail-border)] flex-1 overflow-y-auto space-y-4">
+        <div className="px-3 pt-2.5 pb-2.5 border-t border-[var(--rail-border)] flex-1 overflow-y-auto space-y-3">
           <div>
-            <div className="px-2.5 mb-2 flex items-center justify-between text-xs font-semibold text-[#9cb5af]">
+            <div className="px-2 mb-1.5 flex items-center justify-between text-[11.5px] font-semibold text-[#9cb5af]">
               <span>Strategy Profiles</span>
               {activeJob?.mode === "LATE_RSVP" && (
-                <span className="font-mono text-[11px] text-[#e3b65b]">
+                <span className="font-mono text-[10.5px] text-[#e3b65b]">
                   Patch Active
                 </span>
               )}
@@ -231,13 +237,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     aria-checked={isSelected}
                     disabled={!activeJob || isPolling}
                     onClick={() => setSelectedStrategy(key)}
-                    className={`tactile-btn w-full flex flex-col gap-1 rounded-lg px-2.5 py-2 text-left disabled:opacity-50 ${
+                    className={`tactile-btn w-full flex flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left disabled:opacity-50 ${
                       isSelected
                         ? "bg-[var(--rail-surface)] text-[#f6f3ec] shadow-[inset_0_0_0_1px_rgba(227,182,91,0.4)]"
                         : "text-[#c3d3cf] hover:bg-[var(--rail-hover)] hover:text-[#f6f3ec]"
                     }`}
                   >
-                    <div className="w-full flex items-center justify-between gap-2 text-[13px]">
+                    <div className="w-full flex items-center justify-between gap-2 text-[12.5px]">
                       <span
                         className={`truncate font-medium ${
                           isSelected ? "text-[#e3b65b]" : ""
@@ -246,7 +252,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {meta.title}
                       </span>
                       <span
-                        className={`font-mono tabular-nums text-xs rounded px-1.5 py-0.5 shrink-0 ${
+                        className={`font-mono tabular-nums text-[11px] rounded px-1.5 py-0.5 shrink-0 ${
                           isSelected
                             ? "bg-[#e3b65b] text-[#0d2824] font-bold"
                             : "bg-[#12332d] text-[#a6bdb7]"
@@ -256,9 +262,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </span>
                     </div>
                     {candidate && (
-                      <div className="text-[11px] font-mono tabular-nums text-[#9cb5af]">
+                      <div className="text-[10.5px] font-mono tabular-nums text-[#9cb5af]">
                         {candidate.metrics.eldersInWarmZonePct}% warm ·{" "}
-                        {candidate.metrics.familyCohesionPct}% cluster
+                        {candidate.metrics.familyCohesionPct}% cohesion
                       </div>
                     )}
                   </button>
@@ -267,83 +273,92 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* Concise At-A-Glance Floorplan Key */}
-          <div className="px-2.5 pt-3 border-t border-[var(--rail-border)] space-y-2 text-xs text-[#b7cbc6]">
+          {/* Compact 2x2 At-A-Glance Floorplan Key */}
+          <div className="px-2 pt-2.5 border-t border-[var(--rail-border)] space-y-1.5 text-[11px] text-[#b7cbc6]">
             <div className="font-semibold text-[#9cb5af]">Hall Key</div>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-[#e3b65b] shrink-0" />
-                <span>Patio Heater Warmth</span>
+            <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#e3b65b] shrink-0" />
+                <span className="truncate">Heater Glow</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-[#3895bd] shrink-0" />
-                <span>Doorway Cold Draught</span>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#3895bd] shrink-0" />
+                <span className="truncate">Cold Draught</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-sm bg-[#2b8a76] border border-[#5fc2ac] shrink-0" />
-                <span>Seated Chair</span>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#2b8a76] border border-[#5fc2ac] shrink-0" />
+                <span className="truncate">Seated Chair</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-[#10b981] shrink-0" />
-                <span>Wheelchair Bay (+1)</span>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#10b981] shrink-0" />
+                <span className="truncate">WC Bay (+1)</span>
               </div>
             </div>
           </div>
         </div>
 
         {/* Bottom Telemetry & Controls */}
-        <div className="px-3 py-3 border-t border-[var(--rail-border)] space-y-2">
+        <div
+          ref={sidebarPopoverActionsRef}
+          className="px-3 py-2.5 border-t border-[var(--rail-border)] space-y-1.5"
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              lastTriggerRef.current = e.currentTarget;
+              setOpenPopover((v) => (v === "TELEMETRY" ? null : "TELEMETRY"));
+            }}
+            aria-expanded={openPopover === "TELEMETRY"}
+            className="tactile-btn w-full flex flex-col gap-0.5 rounded-lg bg-[#11312c] hover:bg-[#17403a] px-2.5 py-2 text-left text-xs border border-[#1f4d45]"
+          >
+            <div className="w-full flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`h-2 w-2 rounded-full shrink-0 ${
+                    isPolling
+                      ? "bg-[#e3b65b] animate-pulse"
+                      : showFailedState
+                      ? "bg-rose-400"
+                      : "bg-emerald-400"
+                  }`}
+                />
+                <span className="font-semibold text-[#f6f3ec]">
+                  {mockMode ? "Mock Sandbox" : "Live AWS API"}
+                </span>
+              </span>
+              <Activity className="h-3.5 w-3.5 text-[#8ca8a1] shrink-0" />
+            </div>
+            <div className="w-full flex items-center justify-between font-mono tabular-nums text-[11px] text-[#e3b65b] pl-4">
+              <span>{statusLabel}</span>
+              <span>{durationLabel}</span>
+            </div>
+          </button>
+
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              onClick={() =>
+              onClick={(e) => {
+                lastTriggerRef.current = e.currentTarget;
                 setOpenPopover((v) =>
                   v === "DEMO_GUIDE" ? null : "DEMO_GUIDE"
-                )
-              }
+                );
+              }}
               aria-expanded={openPopover === "DEMO_GUIDE"}
-              className="tactile-btn inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#11312c] hover:bg-[#17403a] px-2 py-2 text-xs font-medium text-[#e2ece9] border border-[#1f4d45]"
+              className="tactile-btn inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#11312c] hover:bg-[#17403a] px-2 py-2 text-[11.5px] font-medium text-[#e2ece9] border border-[#1f4d45] whitespace-nowrap"
             >
-              <BookOpen className="h-3.5 w-3.5 text-[#e3b65b]" />
+              <BookOpen className="h-3.5 w-3.5 text-[#e3b65b] shrink-0" />
               <span>Demo Script</span>
             </button>
             <button
               type="button"
               disabled={isBooting || isPolling}
               onClick={() => void resetDemo()}
-              className="tactile-btn inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#11312c] hover:bg-[#17403a] px-2 py-2 text-xs font-medium text-[#e2ece9] border border-[#1f4d45] disabled:opacity-50"
+              className="tactile-btn inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#11312c] hover:bg-[#17403a] px-2 py-2 text-[11.5px] font-medium text-[#e2ece9] border border-[#1f4d45] disabled:opacity-50 whitespace-nowrap"
             >
-              <RotateCcw className="h-3.5 w-3.5 text-[#a6bdb7]" />
+              <RotateCcw className="h-3.5 w-3.5 text-[#a6bdb7] shrink-0" />
               <span>Reset</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              setOpenPopover((v) => (v === "TELEMETRY" ? null : "TELEMETRY"))
-            }
-            aria-expanded={openPopover === "TELEMETRY"}
-            className="tactile-btn w-full flex items-center justify-between gap-2 rounded-lg bg-[#11312c] hover:bg-[#17403a] px-2.5 py-2 text-xs border border-[#1f4d45]"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <span
-                className={`h-2 w-2 rounded-full shrink-0 ${
-                  isPolling
-                    ? "bg-[#e3b65b] animate-pulse"
-                    : showFailedState
-                    ? "bg-rose-400"
-                    : "bg-emerald-400"
-                }`}
-              />
-              <span className="truncate font-medium text-[#f6f3ec]">
-                {mockMode ? "Mock Sandbox" : "Live AWS"}
-              </span>
-            </span>
-            <span className="font-mono tabular-nums text-[11px] text-[#e3b65b] shrink-0">
-              {statusLabel} {durationLabel}
-            </span>
-          </button>
         </div>
       </aside>
 
@@ -357,34 +372,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 Shaadi Seating Solver
               </div>
               <div className="text-[11px] text-[var(--rail-muted)] truncate tabular-nums">
-                {totalGuests} Guests ·{" "}
-                {STRATEGY_META[selectedStrategy]?.title ?? selectedStrategy}
-                {activePlan ? ` (${activePlan.score.toFixed(1)})` : ""}
+                {isBooting
+                  ? "Loading seating state..."
+                  : `${totalGuests} Guests · ${
+                      STRATEGY_META[selectedStrategy]?.title ?? selectedStrategy
+                    }${activePlan ? ` (${activePlan.score.toFixed(1)})` : ""}`}
               </div>
             </div>
           </Link>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div ref={mobilePopoverActionsRef} className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() =>
-                setOpenPopover((v) => (v === "TELEMETRY" ? null : "TELEMETRY"))
-              }
+              onClick={(e) => {
+                lastTriggerRef.current = e.currentTarget;
+                setOpenPopover((v) => (v === "TELEMETRY" ? null : "TELEMETRY"));
+              }}
+              aria-expanded={openPopover === "TELEMETRY"}
               aria-label="AWS Step Functions Telemetry"
               className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[var(--rail-surface)] border border-[#245149] px-2 py-1.5 text-[11px] font-medium text-[#f6f3ec]"
             >
-              <Activity className="h-3.5 w-3.5 text-[#e3b65b]" />
+              <span
+                className={`h-2 w-2 rounded-full shrink-0 ${
+                  isPolling
+                    ? "bg-[#e3b65b] animate-pulse"
+                    : showFailedState
+                    ? "bg-rose-400"
+                    : "bg-emerald-400"
+                }`}
+              />
+              <Activity className="h-3.5 w-3.5 text-[#e3b65b] hidden sm:inline" />
               <span className="hidden sm:inline">
                 {mockMode ? "Mock" : "AWS"}
               </span>
             </button>
             <button
               type="button"
-              onClick={() =>
+              onClick={(e) => {
+                lastTriggerRef.current = e.currentTarget;
                 setOpenPopover((v) =>
                   v === "DEMO_GUIDE" ? null : "DEMO_GUIDE"
-                )
-              }
+                );
+              }}
+              aria-expanded={openPopover === "DEMO_GUIDE"}
               aria-label="3-Minute Demo Script"
               className="tactile-btn inline-flex items-center gap-1 rounded-lg bg-[var(--rail-surface)] border border-[#245149] px-2 py-1.5 text-[11px] font-medium text-[#f6f3ec]"
             >
@@ -407,13 +437,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Shared Popovers */}
       {openPopover === "TELEMETRY" && (
         <TelemetryPopover
+          popoverRef={activePopoverRef}
           job={jobForTelemetry}
           mockMode={mockMode}
-          onClose={() => setOpenPopover(null)}
+          onClose={handleClosePopover}
         />
       )}
       {openPopover === "DEMO_GUIDE" && (
-        <DemoGuidePopover onClose={() => setOpenPopover(null)} />
+        <DemoGuidePopover
+          popoverRef={activePopoverRef}
+          constraintStats={constraintStats}
+          job={jobForTelemetry}
+          onClose={handleClosePopover}
+        />
       )}
 
       {/* Main Content Workspace */}
@@ -464,24 +500,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 Reset Demo
               </button>
-              {lastJob?.status === "FAILED" && (
-                <button
-                  type="button"
-                  onClick={clearError}
-                  className="tactile-btn rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
-                >
-                  Dismiss
-                </button>
-              )}
-              {error && lastJob?.status !== "FAILED" && (
-                <button
-                  type="button"
-                  onClick={clearError}
-                  className="tactile-btn rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
-                >
-                  Dismiss
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={clearError}
+                className="tactile-btn rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
+              >
+                Dismiss
+              </button>
             </div>
           </div>
         )}

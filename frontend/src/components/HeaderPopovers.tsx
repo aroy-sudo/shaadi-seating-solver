@@ -1,79 +1,69 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, X } from "lucide-react";
 import type { SeatingJob } from "@/lib/contracts";
+import type { EventConstraintStats } from "@/lib/seatingUtils";
 import { STRATEGY_META } from "@/lib/theme";
-
-const DEMO_STEPS = [
-  {
-    step: "1",
-    title: "Prove Heater Scarcity & Constraints on /",
-    href: "/?table=T05",
-    detail:
-      "Show 229 elder seats competing for 180 warm heater seats, inspect T05 (Pinned Wheelchairs) & T38 (Draught Alert), and toggle Feuds & Moves to verify all 8 separated pairs.",
-  },
-  {
-    step: "2",
-    title: "Switch Strategy Profiles Live in Rail",
-    href: "/",
-    detail:
-      "Toggle Balanced Harmony (70.9% warm) vs. Warmth First (79.7% warm) vs. Family Cohesion (81.9% cluster) right in the emerald rail and watch the hall adapt immediately.",
-  },
-  {
-    step: "3",
-    title: "Run In-Place Chaos Test & Swap Proof",
-    href: "/",
-    detail:
-      "Open the Chaos Test tab beside the hall: fire Preset #1 (+4 Late Guests -> +NEW T31 badge) then Preset #2 (Sudden Wheelchair -> clean 2-table curved swap arrows with minimal churn).",
-  },
-  {
-    step: "4",
-    title: "Custom Weights, Roster & Printable Cards",
-    href: "/guests",
-    detail:
-      "Jump to Strategy Lab (/strategies) for Step Functions Lambda timings or Party Roster (/guests) to filter constraints and export CSV or print coordinator table cards.",
-  },
-];
 
 export function useDismissOnEscapeAndOutside(
   isOpen: boolean,
-  containerRef: React.RefObject<HTMLElement | null>,
-  onClose: () => void
+  insideRefs: React.RefObject<HTMLElement | null>[],
+  onClose: (restoreFocus?: boolean) => void
 ) {
+  const onCloseRef = useRef(onClose);
+  const refsRef = useRef(insideRefs);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    refsRef.current = insideRefs;
+  });
+
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current(true);
+      }
     };
-    const onPointerDown = (e: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        onClose();
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      const isInsideAny = refsRef.current.some(
+        (ref) => ref.current && ref.current.contains(target)
+      );
+      if (!isInsideAny) {
+        onCloseRef.current(false);
       }
     };
     document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("mousedown", onMouseDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("mousedown", onMouseDown);
     };
-  }, [isOpen, containerRef, onClose]);
+  }, [isOpen]);
 }
 
 export function TelemetryPopover({
+  popoverRef,
   job,
   mockMode,
   onClose,
 }: {
+  popoverRef?: React.RefObject<HTMLDivElement | null>;
   job: SeatingJob | null;
   mockMode: boolean;
-  onClose: () => void;
+  onClose: (restoreFocus?: boolean) => void;
 }) {
   const [copiedArn, setCopiedArn] = useState(false);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    closeBtnRef.current?.focus();
+  }, []);
 
   const copyExecutionArn = async () => {
     if (!job?.executionArn) return;
@@ -88,17 +78,19 @@ export function TelemetryPopover({
 
   return (
     <div
+      ref={popoverRef}
       role="dialog"
       aria-label="AWS Step Functions Execution"
-      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[264px] lg:top-auto lg:bottom-4 lg:w-[380px] z-50 rounded-xl border border-[var(--border-subtle)] bg-white p-4 text-xs text-[var(--ink-primary)] shadow-[0_14px_34px_-6px_rgba(24,20,18,0.22)] overscroll-contain"
+      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[248px] lg:top-auto lg:bottom-4 lg:w-[384px] z-50 rounded-xl border border-[var(--border-subtle)] bg-white p-4 text-xs text-[var(--ink-primary)] shadow-[0_14px_34px_-6px_rgba(24,20,18,0.22)] overscroll-contain"
     >
       <div className="flex items-center justify-between mb-3">
         <span className="font-semibold text-[var(--ink-primary)]">
           AWS Step Functions Execution
         </span>
         <button
+          ref={closeBtnRef}
           type="button"
-          onClick={onClose}
+          onClick={() => onClose(true)}
           aria-label="Close telemetry panel"
           className="tactile-btn rounded-md p-1 text-[var(--ink-secondary)] hover:bg-[#f2ede4] hover:text-[var(--ink-primary)]"
         >
@@ -198,20 +190,81 @@ export function TelemetryPopover({
   );
 }
 
-export function DemoGuidePopover({ onClose }: { onClose: () => void }) {
+export function DemoGuidePopover({
+  popoverRef,
+  constraintStats,
+  job,
+  onClose,
+}: {
+  popoverRef?: React.RefObject<HTMLDivElement | null>;
+  constraintStats?: EventConstraintStats | null;
+  job?: SeatingJob | null;
+  onClose: (restoreFocus?: boolean) => void;
+}) {
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    closeBtnRef.current?.focus();
+  }, []);
+
+  const elderSeatCost = constraintStats?.elderSeatCost ?? 229;
+  const warmCap = constraintStats?.warmSeatsCapacity ?? 180;
+  const draughtTable = constraintStats?.firstDraughtElderTableId ?? "T38";
+  const feudCount = constraintStats?.totalFeudPairs ?? 8;
+
+  const balWarm = job?.candidates.BALANCED?.metrics.eldersInWarmZonePct;
+  const warmFirstWarm = job?.candidates.WARMTH_FIRST?.metrics.eldersInWarmZonePct;
+  const famCohesion = job?.candidates.FAMILY_FIRST?.metrics.familyCohesionPct;
+
+  const strategyComparisonDetail =
+    balWarm !== undefined && warmFirstWarm !== undefined && famCohesion !== undefined
+      ? `Toggle Balanced Harmony (${balWarm}% warm) vs. Warmth First (${warmFirstWarm}% warm) vs. Family Cohesion (${famCohesion}% cohesion) right in the emerald rail and watch the hall adapt immediately.`
+      : "Toggle Balanced Harmony, Warmth First, and Family Cohesion right in the emerald rail after solving and watch the hall trade off warmth vs. family cohesion.";
+
+  const demoSteps = [
+    {
+      step: "1",
+      title: "Prove Heater Scarcity & Constraints on /",
+      href: "/?table=T05",
+      detail: `Show ${elderSeatCost} elder-party seats competing for ${warmCap} heated seats, inspect T05 (Pinned Wheelchairs) & ${draughtTable} (Draught Alert), and toggle Feuds & Moves to verify all ${feudCount} separated pairs.`,
+    },
+    {
+      step: "2",
+      title: "Switch Strategy Profiles Live in Rail",
+      href: "/",
+      detail: strategyComparisonDetail,
+    },
+    {
+      step: "3",
+      title: "Run In-Place Chaos Test & Swap Proof",
+      href: "/",
+      detail:
+        "Open the Chaos Test tab beside the hall: fire Preset #1 (+4 Late Guests -> +NEW badge) then Preset #2 (Sudden Wheelchair -> clean 2-table curved swap arrows with minimal churn).",
+    },
+    {
+      step: "4",
+      title: "Custom Weights, Roster & Printable Cards",
+      href: "/guests",
+      detail:
+        "Jump to Strategy Lab (/strategies) for Step Functions Lambda timings or Party Roster (/guests) to filter constraints and export CSV or print coordinator table cards.",
+    },
+  ];
+
   return (
     <div
+      ref={popoverRef}
       role="dialog"
       aria-label="Judge Demo Walkthrough"
-      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[264px] lg:top-auto lg:bottom-4 lg:w-[390px] z-50 rounded-xl border border-[var(--border-subtle)] bg-white p-4 text-xs text-[var(--ink-primary)] shadow-[0_14px_34px_-6px_rgba(24,20,18,0.22)] overscroll-contain max-h-[80vh] overflow-y-auto"
+      className="popover-enter fixed inset-x-3 top-16 lg:inset-x-auto lg:left-[248px] lg:top-auto lg:bottom-4 lg:w-[390px] z-50 rounded-xl border border-[var(--border-subtle)] bg-white p-4 text-xs text-[var(--ink-primary)] shadow-[0_14px_34px_-6px_rgba(24,20,18,0.22)] overscroll-contain max-h-[80vh] overflow-y-auto"
     >
       <div className="flex items-center justify-between mb-3">
         <span className="font-semibold text-[var(--ink-primary)]">
           3-Minute Hackathon Demo Script
         </span>
         <button
+          ref={closeBtnRef}
           type="button"
-          onClick={onClose}
+          onClick={() => onClose(true)}
           aria-label="Close demo guide"
           className="tactile-btn rounded-md p-1 text-[var(--ink-secondary)] hover:bg-[#f2ede4] hover:text-[var(--ink-primary)]"
         >
@@ -219,7 +272,7 @@ export function DemoGuidePopover({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <ol className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-lg overflow-hidden">
-        {DEMO_STEPS.map((item) => (
+        {demoSteps.map((item) => (
           <li key={item.step} className="bg-[#fffdf9] p-3">
             <div className="flex items-center justify-between gap-2 mb-1">
               <span className="font-semibold text-[var(--ink-primary)]">
@@ -227,8 +280,8 @@ export function DemoGuidePopover({ onClose }: { onClose: () => void }) {
               </span>
               <Link
                 href={item.href}
-                onClick={onClose}
-                className="text-[11px] font-semibold text-[#b36808] hover:underline shrink-0"
+                onClick={() => onClose(false)}
+                className="text-[11px] font-semibold text-[#8a5105] hover:underline shrink-0"
               >
                 Open →
               </Link>

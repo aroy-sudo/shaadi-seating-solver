@@ -1,9 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import type { Table } from "@/lib/contracts";
-import { getMacroSideColor, type TableOccupancySummary } from "@/lib/theme";
-import { getTableVisualStyle, type FloorplanLens } from "./floorplanTypes";
+import type { TableOccupancySummary } from "@/lib/seatingUtils";
+import { getMacroSideColor, ZONE_STYLES } from "@/lib/theme";
+import {
+  getTableVisualStyle,
+  type FloorplanLens,
+  type RepairFlags,
+} from "./floorplanTypes";
 
 interface FloorplanTableNodeProps {
   table: Table;
@@ -12,9 +17,7 @@ interface FloorplanTableNodeProps {
   isSelected: boolean;
   isHovered: boolean;
   isFocused: boolean;
-  isMovedTo: boolean;
-  isMovedFrom: boolean;
-  hasNewParty: boolean;
+  repair: RepairFlags;
   isDimmed: boolean;
   isSpotlighted: boolean;
   onSelect: (tableId: string) => void;
@@ -29,15 +32,15 @@ export function FloorplanTableNode({
   isSelected,
   isHovered,
   isFocused,
-  isMovedTo,
-  isMovedFrom,
-  hasNewParty,
+  repair,
   isDimmed,
   isSpotlighted,
   onSelect,
   onHoverChange,
   onFocusChange,
 }: FloorplanTableNodeProps) {
+  const pointerDownRef = useRef(false);
+  const { isMovedTo, isMovedFrom, hasNewParty } = repair;
   const seatsUsed = summary?.seatsUsed ?? 0;
   const isEmpty = seatsUsed === 0;
   const isOver = seatsUsed > table.capacity;
@@ -61,15 +64,13 @@ export function FloorplanTableNode({
     table,
     summary,
     lens,
-    isMovedTo,
-    isMovedFrom,
-    hasNewParty
+    repair
   );
 
   const ariaDetails = [
     table.label,
     `${seatsUsed} of ${table.capacity} Seat Cost`,
-    table.zone.replace(/_/g, " "),
+    ZONE_STYLES[table.zone]?.label ?? table.zone,
     table.wheelchairAccessible ? "wheelchair accessible" : null,
     summary?.hasPinned ? "pinned VIP" : null,
     summary?.hasElderInDraught ? "elder in doorway draught" : null,
@@ -103,11 +104,29 @@ export function FloorplanTableNode({
     <g
       transform={`translate(${table.x}, ${table.y})`}
       opacity={isDimmed ? 0.22 : 1}
+      onPointerDown={() => {
+        pointerDownRef.current = true;
+      }}
       onClick={() => onSelect(table.tableId)}
       onMouseEnter={() => onHoverChange(table.tableId)}
       onMouseLeave={() => onHoverChange(null)}
-      onFocus={() => onFocusChange(table.tableId)}
-      onBlur={() => onFocusChange(null)}
+      onFocus={(e) => {
+        const isKeyboard = !pointerDownRef.current;
+        pointerDownRef.current = false;
+        let visibleMatch = false;
+        try {
+          visibleMatch = e.currentTarget.matches(":focus-visible");
+        } catch {
+          visibleMatch = isKeyboard;
+        }
+        if (isKeyboard || visibleMatch) {
+          onFocusChange(table.tableId);
+        }
+      }}
+      onBlur={() => {
+        pointerDownRef.current = false;
+        onFocusChange(null);
+      }}
       className="cursor-pointer outline-none transition-opacity duration-150"
       role="button"
       tabIndex={0}
@@ -249,7 +268,7 @@ export function FloorplanTableNode({
         className="font-mono tabular-nums"
         fill={
           isEmpty
-            ? "#8c8477"
+            ? "#5f584d"
             : isOver
             ? "#b91c1c"
             : hasOpenSeats

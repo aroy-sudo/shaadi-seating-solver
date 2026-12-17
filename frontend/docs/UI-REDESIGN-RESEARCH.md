@@ -35,9 +35,9 @@ Review of the initial implementation revealed three root usability and visual de
 
 To ensure first-time judges understand the solver within **15 seconds** and complete a full demo in **under 3 minutes**:
 
-1. **Full Architectural Top-View First:** The entire `1200×800` hall (`Mandap & Ceremonial Stage`, `H1–H4 Heaters`, `45 Tables T01–T45`, and bottom `Doorway Draught Zones`) is framed cleanly above the fold on desktop alongside a docked **3-tab Coordinator Studio (`Inspect` · `Chaos Test` · `Summary`)**.
+1. **Full Architectural Top-View First:** The entire `1200×800` hall (`Mandap & Ceremonial Stage`, `H1–H4 Heaters`, `45 Tables T01–T45`, and bottom `Doorway Draught Zones`) is framed cleanly above the fold on desktop alongside a docked **2-tab Coordinator Studio (`Table Inspector` · `Chaos Test`)** (including `Wedding Hall Audit Ready` quick-jump summary when no table is selected).
 2. **Instant Comprehension on Landing:**
-   - Slim 4-metric guarantee bar shows live solver invariants (`0 Violations`, `Elders Warm %`, `100% Wheelchairs`, `Seat Cost / 450`).
+   - Slim **5-metric guarantee bar** shows live solver invariants (`0 Hard Violations`, `Elders Warm %`, `Wheelchairs %`, `Feuds Apart %`, `Seat Cost / 450`).
    - Clicking any table immediately shows seated parties, explicit human-readable *"Why Seated Here"* proof, and pre-validated **Pin / Unpin** switches.
 3. **Inline Strategy Switching & Inline Chaos Repair:**
    - **Strategy Profiles (`Balanced Harmony`, `Warmth First`, `Family Cohesion`)** live directly in the Emerald Rail so judges toggle optimization objectives live and watch tables/KPIs adapt instantaneously.

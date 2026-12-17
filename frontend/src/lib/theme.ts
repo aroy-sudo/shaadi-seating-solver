@@ -1,5 +1,4 @@
-import type { Party, SolverStrategy, Table, TableZone } from "./contracts";
-import { partySeatCost } from "./seatingUtils";
+import type { SolverStrategy, TableZone } from "./contracts";
 
 export const ZONE_STYLES: Record<
   TableZone,
@@ -117,13 +116,23 @@ export function getMacroSideColor(group: string): string {
   return "#5e6862"; // Warm Pewter Slate
 }
 
+export const DEFAULT_STRATEGY: SolverStrategy = "BALANCED";
+
+export const STRATEGY_ORDER: string[] = [
+  "BALANCED",
+  "WARMTH_FIRST",
+  "FAMILY_FIRST",
+  "FAST_LOCAL_PATCH",
+  "FULL_MIN_DISRUPTION",
+];
+
 export const STRATEGY_META: Record<
   SolverStrategy | string,
   { title: string; subtitle: string; badge: string }
 > = {
   BALANCED: {
     title: "Balanced Harmony",
-    subtitle: "Optimal trade-off between elder warmth, VIP stage proximity & family clusters",
+    subtitle: "Optimal trade-off between elder warmth, VIP stage proximity & family cohesion",
     badge: "Recommended",
   },
   WARMTH_FIRST: {
@@ -147,83 +156,3 @@ export const STRATEGY_META: Record<
     badge: "Escalated",
   },
 };
-
-export interface TableOccupancySummary {
-  table: Table;
-  parties: Party[];
-  guestsCount: number;
-  wheelchairsCount: number;
-  eldersCount: number;
-  seatsUsed: number;
-  dominantGroup: string | null;
-  hasPinned: boolean;
-  hasVip: boolean;
-  hasFeudMember: boolean;
-  hasElderInDraught: boolean;
-}
-
-export function buildTableSummaries(
-  tables: Table[],
-  parties: Party[],
-  assignments: Record<string, string>
-): Map<string, TableOccupancySummary> {
-  const byTable = new Map<string, Party[]>();
-  for (const t of tables) {
-    byTable.set(t.tableId, []);
-  }
-  for (const p of parties) {
-    const tid = assignments[p.partyId];
-    if (tid && byTable.has(tid)) {
-      byTable.get(tid)!.push(p);
-    }
-  }
-
-  const result = new Map<string, TableOccupancySummary>();
-  for (const t of tables) {
-    const members = byTable.get(t.tableId) ?? [];
-    let guestsCount = 0;
-    let wheelchairsCount = 0;
-    let eldersCount = 0;
-    let seatsUsed = 0;
-    let hasPinned = false;
-    let hasVip = false;
-    let hasFeudMember = false;
-    const groupWeights = new Map<string, number>();
-
-    for (const p of members) {
-      guestsCount += p.size;
-      wheelchairsCount += p.wheelchairs;
-      eldersCount += p.elders;
-      seatsUsed += partySeatCost(p);
-      if (p.pinnedTableId === t.tableId) hasPinned = true;
-      if (p.vip) hasVip = true;
-      if (p.mustAvoid.length > 0) hasFeudMember = true;
-      groupWeights.set(p.group, (groupWeights.get(p.group) ?? 0) + p.size);
-    }
-
-    let dominantGroup: string | null = null;
-    let maxWeight = -1;
-    for (const [grp, w] of groupWeights.entries()) {
-      if (w > maxWeight) {
-        maxWeight = w;
-        dominantGroup = grp;
-      }
-    }
-
-    result.set(t.tableId, {
-      table: t,
-      parties: members,
-      guestsCount,
-      wheelchairsCount,
-      eldersCount,
-      seatsUsed,
-      dominantGroup,
-      hasPinned,
-      hasVip,
-      hasFeudMember,
-      hasElderInDraught:
-        eldersCount > 0 && (t.nearDraught || t.zone === "DRAUGHT"),
-    });
-  }
-  return result;
-}

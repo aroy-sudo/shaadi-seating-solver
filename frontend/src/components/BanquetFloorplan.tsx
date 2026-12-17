@@ -14,13 +14,16 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type { ChangeDiff, ShaadiEvent } from "@/lib/contracts";
-import { buildTableSummaries } from "@/lib/theme";
+import { buildTableSummaries } from "@/lib/seatingUtils";
+import { ZONE_STYLES } from "@/lib/theme";
+import { FloorplanOverlayLayer } from "./floorplan/FloorplanOverlayLayer";
 import { FloorplanTableNode } from "./floorplan/FloorplanTableNode";
-import { buildFeudArcs, type FloorplanLens } from "./floorplan/floorplanTypes";
 import {
-  FloorplanOverlayLayer,
-  FloorplanVenueLayer,
-} from "./floorplan/FloorplanVenueLayer";
+  buildFeudArcs,
+  buildMoveArcs,
+  type FloorplanLens,
+} from "./floorplan/floorplanTypes";
+import { FloorplanVenueLayer } from "./floorplan/FloorplanVenueLayer";
 
 export type { FloorplanLens };
 
@@ -82,6 +85,7 @@ export function BanquetFloorplan({
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const pointerIdRef = useRef<number | null>(null);
   const didPanRef = useRef(false);
 
   const tablesById = useMemo(
@@ -142,6 +146,16 @@ export function BanquetFloorplan({
     ]
   );
 
+  const moveArcs = useMemo(
+    () => buildMoveArcs(changeDiff, tablesById),
+    [changeDiff, tablesById]
+  );
+
+  const accessibleTableCount = useMemo(
+    () => event.tables.filter((t) => t.wheelchairAccessible).length,
+    [event.tables]
+  );
+
   const fitWidth = Math.max(400, event.venue.width - FIT_MARGIN_X * 2);
   const fitHeight = Math.max(300, event.venue.height - FIT_MARGIN_Y * 2);
 
@@ -198,7 +212,7 @@ export function BanquetFloorplan({
       {/* Clean Lens & Zoom Bar */}
       <div className="border-b border-[var(--border-subtle)] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 bg-[#f8f5ee]">
         {showLensToolbar && onLensChange ? (
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5 w-full sm:w-auto">
             {LENS_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = lens === opt.id;
@@ -208,18 +222,18 @@ export function BanquetFloorplan({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onLensChange(opt.id)}
-                  className={`tactile-btn inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold ${
+                  className={`tactile-btn inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-[12.5px] sm:text-[13px] font-semibold ${
                     active
                       ? "bg-[#0d2824] text-[#f6f3ec]"
                       : "bg-white text-[var(--ink-secondary)] border border-[var(--border-subtle)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
                   }`}
                 >
                   <Icon
-                    className={`h-3.5 w-3.5 ${
+                    className={`h-3.5 w-3.5 shrink-0 ${
                       active ? "text-[#e3b65b]" : ""
                     }`}
                   />
-                  <span>{opt.label}</span>
+                  <span className="truncate">{opt.label}</span>
                 </button>
               );
             })}
@@ -235,8 +249,9 @@ export function BanquetFloorplan({
         <div className="flex items-center gap-1 ml-auto">
           <button
             type="button"
+            disabled={zoom <= 1}
             onClick={() => applyZoom(-0.25)}
-            className="tactile-btn rounded-lg border border-[var(--border-subtle)] bg-white p-1.5 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
+            className="tactile-btn rounded-lg border border-[var(--border-subtle)] bg-white p-1.5 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Zoom out floorplan"
             title="Zoom out"
           >
@@ -247,8 +262,9 @@ export function BanquetFloorplan({
           </span>
           <button
             type="button"
+            disabled={zoom >= 2.25}
             onClick={() => applyZoom(0.25)}
-            className="tactile-btn rounded-lg border border-[var(--border-subtle)] bg-white p-1.5 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
+            className="tactile-btn rounded-lg border border-[var(--border-subtle)] bg-white p-1.5 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Zoom in floorplan"
             title="Zoom in"
           >
@@ -256,11 +272,12 @@ export function BanquetFloorplan({
           </button>
           <button
             type="button"
+            disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
             onClick={() => {
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
-            className="tactile-btn rounded-lg border border-[var(--border-subtle)] bg-white p-1.5 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)]"
+            className="tactile-btn rounded-lg border border-[var(--border-subtle)] bg-white p-1.5 text-[var(--ink-secondary)] hover:bg-[#ece6da] hover:text-[var(--ink-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Reset zoom to fit hall"
             title="Fit entire hall"
           >
@@ -272,21 +289,33 @@ export function BanquetFloorplan({
       {/* Top-View Architectural Banquet SVG Canvas */}
       <div
         className={`relative w-full bg-[#fffdf9] select-none ${
-          zoom > 1 ? "cursor-grab active:cursor-grabbing touch-none" : ""
+          zoom > 1 ? (isDragging ? "cursor-grabbing touch-none" : "cursor-grab touch-none") : ""
         }`}
         onPointerDown={(e) => {
           didPanRef.current = false;
           if (zoom <= 1) return;
-          setIsDragging(true);
+          // Wait until pointer actually drags >4px before capturing so simple clicks/taps still reach child tables
           dragStartRef.current = { x: e.clientX, y: e.clientY };
-          e.currentTarget.setPointerCapture(e.pointerId);
+          pointerIdRef.current = e.pointerId;
         }}
         onPointerMove={(e) => {
-          if (!isDragging || !dragStartRef.current || !svgRef.current) return;
+          if (!dragStartRef.current || !svgRef.current) return;
           const rawDx = e.clientX - dragStartRef.current.x;
           const rawDy = e.clientY - dragStartRef.current.y;
-          if (Math.hypot(rawDx, rawDy) > 4) {
+          if (!didPanRef.current) {
+            if (Math.hypot(rawDx, rawDy) <= 4) return;
             didPanRef.current = true;
+            setIsDragging(true);
+            if (
+              pointerIdRef.current !== null &&
+              !e.currentTarget.hasPointerCapture(pointerIdRef.current)
+            ) {
+              try {
+                e.currentTarget.setPointerCapture(pointerIdRef.current);
+              } catch {
+                // Ignore if pointer already released
+              }
+            }
           }
           const rect = svgRef.current.getBoundingClientRect();
           const scaleX = rect.width > 0 ? vbWidth / rect.width : 1 / zoom;
@@ -302,6 +331,7 @@ export function BanquetFloorplan({
         onPointerUp={(e) => {
           setIsDragging(false);
           dragStartRef.current = null;
+          pointerIdRef.current = null;
           if (e.currentTarget.hasPointerCapture(e.pointerId)) {
             e.currentTarget.releasePointerCapture(e.pointerId);
           }
@@ -309,6 +339,7 @@ export function BanquetFloorplan({
         onPointerCancel={() => {
           setIsDragging(false);
           dragStartRef.current = null;
+          pointerIdRef.current = null;
         }}
       >
         <svg
@@ -329,13 +360,18 @@ export function BanquetFloorplan({
                 isSelected={selectedTableId === table.tableId}
                 isHovered={hoveredTableId === table.tableId}
                 isFocused={focusedTableId === table.tableId}
-                isMovedTo={moveToIds.has(table.tableId)}
-                isMovedFrom={moveFromIds.has(table.tableId)}
-                hasNewParty={addedTableIds.has(table.tableId)}
+                repair={{
+                  isMovedTo: moveToIds.has(table.tableId),
+                  isMovedFrom: moveFromIds.has(table.tableId),
+                  hasNewParty: addedTableIds.has(table.tableId),
+                }}
                 isDimmed={hasSpotlight && !isMatch}
                 isSpotlighted={hasSpotlight && isMatch}
                 onSelect={(tid) => {
-                  if (didPanRef.current) return;
+                  if (didPanRef.current) {
+                    didPanRef.current = false;
+                    return;
+                  }
                   onSelectTable(tid);
                 }}
                 onHoverChange={setHoveredTableId}
@@ -347,7 +383,7 @@ export function BanquetFloorplan({
           <FloorplanOverlayLayer
             lens={lens}
             feudArcs={feudArcs}
-            changeDiff={changeDiff}
+            moveArcs={moveArcs}
             highlightedMovePartyId={highlightedMovePartyId}
             focusTableId={activeFocusTableId}
             addedTableIds={addedTableIds}
@@ -372,8 +408,9 @@ export function BanquetFloorplan({
             </div>
             <div className="flex flex-wrap gap-1.5 mb-2 text-[11px]">
               <span className="rounded bg-[#173e37] px-2 py-0.5 text-[#d6e4e0]">
-                {tooltipSummary.table.zone.replace(/_/g, " ")} · Warmth{" "}
-                {tooltipSummary.table.warmthScore}
+                {ZONE_STYLES[tooltipSummary.table.zone]?.label ??
+                  tooltipSummary.table.zone.replace(/_/g, " ")}{" "}
+                · Warmth {tooltipSummary.table.warmthScore}
               </span>
               {tooltipSummary.table.wheelchairAccessible && (
                 <span className="rounded bg-[#064e3b] px-2 py-0.5 text-[#a7f3d0]">
@@ -441,7 +478,7 @@ export function BanquetFloorplan({
           <>
             <span className="inline-flex items-center gap-1.5 font-medium">
               <Accessibility className="h-3.5 w-3.5 text-[#047857]" />
-              Wide-Aisle Table (17)
+              Wide-Aisle Table ({accessibleTableCount})
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium">
               <span className="h-2.5 w-4 rounded-sm bg-[#10b981] border border-[#0d2824]" />
@@ -449,7 +486,7 @@ export function BanquetFloorplan({
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium">
               <Lock className="h-3.5 w-3.5 text-[#c27d18]" />
-              Locked VIP Table
+              Pinned VIP Table
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium">
               <span className="h-3 w-3 rounded-full bg-[#e3b65b] border border-[#0d2824]" />

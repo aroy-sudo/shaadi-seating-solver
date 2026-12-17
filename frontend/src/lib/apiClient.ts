@@ -73,13 +73,14 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (text ? JSON.parse(text) : null) as T;
 }
 
-export async function seedDemoEvent(): Promise<ShaadiEvent> {
+export async function seedDemoEvent(signal?: AbortSignal): Promise<ShaadiEvent> {
   if (isMockMode()) {
     return mockSeedDemo();
   }
   return fetchJson<ShaadiEvent>("/events/seed-demo", {
     method: "POST",
     body: JSON.stringify({}),
+    ...(signal ? { signal } : {}),
   });
 }
 
@@ -112,14 +113,15 @@ export async function loadEventWithAutoSeed(
     if (!isMissingEvent || isMockMode()) {
       throw err;
     }
-    const seeded = await seedDemoEvent();
+    const seeded = await seedDemoEvent(signal);
     return { event: seeded, activeJob: null };
   }
 }
 
 export async function startSolveJob(
   eventId: string = DEFAULT_EVENT_ID,
-  body: SolveRequest = { mode: "INITIAL" }
+  body: SolveRequest = { mode: "INITIAL" },
+  signal?: AbortSignal
 ): Promise<JobAcceptedResponse> {
   if (isMockMode()) {
     return mockTriggerSolve(eventId, body);
@@ -129,13 +131,15 @@ export async function startSolveJob(
     {
       method: "POST",
       body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
     }
   );
 }
 
 export async function startRsvpPatchJob(
   eventId: string = DEFAULT_EVENT_ID,
-  body: RsvpPatchRequest
+  body: RsvpPatchRequest,
+  signal?: AbortSignal
 ): Promise<JobAcceptedResponse> {
   if (isMockMode()) {
     return mockTriggerRsvpPatch(eventId, body);
@@ -145,6 +149,7 @@ export async function startRsvpPatchJob(
     {
       method: "POST",
       body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
     }
   );
 }
@@ -163,6 +168,15 @@ export async function getJobStatus(
   );
 }
 
+function isTransientPollError(err: unknown): boolean {
+  if (err instanceof DOMException && err.name === "AbortError") return false;
+  if (err instanceof ApiRequestError) {
+    return err.status >= 500 || err.status === 429;
+  }
+  // Network offline / TypeError fetch error
+  return err instanceof Error;
+}
+
 export async function pollJobUntilDone(
   eventId: string,
   jobId: string,
@@ -171,18 +185,30 @@ export async function pollJobUntilDone(
   maxAttempts: number = 60,
   signal?: AbortSignal
 ): Promise<SeatingJob> {
+  let transientErrors = 0;
+
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     if (signal?.aborted) {
       throw new DOMException("Polling aborted", "AbortError");
     }
-    const job = await getJobStatus(eventId, jobId, signal);
-    if (signal?.aborted) {
-      throw new DOMException("Polling aborted", "AbortError");
+
+    try {
+      const job = await getJobStatus(eventId, jobId, signal);
+      transientErrors = 0;
+      if (signal?.aborted) {
+        throw new DOMException("Polling aborted", "AbortError");
+      }
+      onTick?.(job);
+      if (job.status === "SUCCEEDED" || job.status === "FAILED") {
+        return job;
+      }
+    } catch (err) {
+      if (!isTransientPollError(err) || transientErrors >= 2) {
+        throw err;
+      }
+      transientErrors += 1;
     }
-    onTick?.(job);
-    if (job.status === "SUCCEEDED" || job.status === "FAILED") {
-      return job;
-    }
+
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(resolve, intervalMs);
       signal?.addEventListener(

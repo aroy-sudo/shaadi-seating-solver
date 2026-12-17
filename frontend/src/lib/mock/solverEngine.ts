@@ -8,7 +8,11 @@ import type {
   SolverStrategy,
   Table,
 } from "../contracts";
-import { hasFeudBetween, partySeatCost } from "../seatingUtils";
+import {
+  hasFeudBetween,
+  isDraughtTable,
+  partySeatCost,
+} from "../seatingUtils";
 
 export interface SolverWeights {
   warmth: number;
@@ -82,6 +86,11 @@ export function computeMetrics(
   assignments: Record<string, string>
 ): { metrics: CandidateMetrics; hardViolations: number; vipProximityPct: number } {
   const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
+  const frontRowY = event.tables.reduce(
+    (minY, t) => Math.min(minY, t.y),
+    Infinity
+  );
+  const resolvedFrontY = Number.isFinite(frontRowY) ? frontRowY : 190;
   const tableOccupancy = new Map<string, number>();
   const tableMembers = new Map<string, Party[]>();
 
@@ -125,7 +134,9 @@ export function computeMetrics(
     if (p.vip) {
       const distRatio = Math.max(
         0,
-        1 - Math.max(0, table.y - 190) / Math.max(1, event.venue.height - 190)
+        1 -
+          Math.max(0, table.y - resolvedFrontY) /
+            Math.max(1, event.venue.height - resolvedFrontY)
       );
       vipProximitySum += distRatio * 100;
     }
@@ -210,6 +221,7 @@ function scoreTableForParty(
   table: Table,
   tracker: TableTracker,
   weights: SolverWeights,
+  frontRowY: number,
   preferredTableId?: string
 ): number {
   let score = 0;
@@ -218,11 +230,11 @@ function scoreTableForParty(
   }
   const elderFactor = party.elders > 0 ? 1 + party.elders * 0.5 : 0.15;
   score += weights.warmth * table.warmthScore * elderFactor;
-  if (party.elders > 0 && table.nearDraught) {
+  if (party.elders > 0 && isDraughtTable(table)) {
     score -= weights.warmth * 90;
   }
   if (party.vip) {
-    const stageDistPenalty = Math.max(0, (table.y - 190) / 10);
+    const stageDistPenalty = Math.max(0, (table.y - frontRowY) / 10);
     score += weights.vip * (50 - stageDistPenalty);
   }
   score += weights.family * tracker.sameGroupCount(table.tableId, party.group) * 45;
@@ -238,6 +250,7 @@ function tryPlaceWithSingleSwap(
   tracker: TableTracker,
   partiesById: Map<string, Party>,
   weights: SolverWeights,
+  frontRowY: number,
   protectedIds: Set<string>,
   preferredAssignments?: Record<string, string>
 ): { placedTable: Table; relocatedParty: Party; relocatedTo: Table } | null {
@@ -267,6 +280,7 @@ function tryPlaceWithSingleSwap(
             candidateAlt,
             tracker,
             weights,
+            frontRowY,
             preferredAssignments?.[evict.partyId]
           );
           if (s > altScore) {
@@ -298,6 +312,10 @@ export function greedySolve(
 ): CandidatePlan {
   const partiesById = new Map(event.parties.map((p) => [p.partyId, p]));
   const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
+  const frontRowY = event.tables.reduce(
+    (minY, t) => Math.min(minY, t.y),
+    190
+  );
   const tracker = new TableTracker(partiesById);
 
   const ordered = [...event.parties].sort((a, b) => {
@@ -347,6 +365,7 @@ export function greedySolve(
         table,
         tracker,
         weights,
+        frontRowY,
         baseAssignments?.[party.partyId]
       );
       if (s > bestScore) {
@@ -364,6 +383,7 @@ export function greedySolve(
         tracker,
         partiesById,
         weights,
+        frontRowY,
         new Set(),
         baseAssignments
       );
@@ -457,11 +477,19 @@ export function patchFromBase(
 ): { plan: CandidatePlan; diff: ChangeDiff } {
   const partiesById = new Map(event.parties.map((p) => [p.partyId, p]));
   const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
+  const frontRowY = event.tables.reduce(
+    (minY, t) => Math.min(minY, t.y),
+    190
+  );
   const tracker = new TableTracker(partiesById);
   const displaced: { party: Party; reason: string }[] = [];
 
-  for (const party of event.parties) {
-    if (addedPartyIds.has(party.partyId)) continue;
+  // Anchor pinned parties first so unpinned roommates never occupy their reserved seat slots
+  const existingPrioritized = [...event.parties]
+    .filter((p) => !addedPartyIds.has(p.partyId))
+    .sort((a, b) => Number(Boolean(b.pinnedTableId)) - Number(Boolean(a.pinnedTableId)));
+
+  for (const party of existingPrioritized) {
     const baseTid = baseAssignments[party.partyId];
     const baseTable = baseTid ? tablesById.get(baseTid) : undefined;
 
@@ -513,7 +541,13 @@ export function patchFromBase(
 
     for (const table of event.tables) {
       if (!tracker.canPlace(party, table)) continue;
-      const s = scoreTableForParty(party, table, tracker, localWeights);
+      const s = scoreTableForParty(
+        party,
+        table,
+        tracker,
+        localWeights,
+        frontRowY
+      );
       if (s > bestScore) {
         bestScore = s;
         chosen = table;
@@ -532,6 +566,7 @@ export function patchFromBase(
         tracker,
         partiesById,
         { warmth: 0.4, family: 0.4, vip: 0.2 },
+        frontRowY,
         addedPartyIds
       );
       if (swapped) {
@@ -557,7 +592,8 @@ export function patchFromBase(
     false
   );
 
-  // Escalate to global FULL_MIN_DISRUPTION solve whenever local repair leaves violations or moves >4 parties
+  // Escalate to global FULL_MIN_DISRUPTION solve whenever local repair leaves violations or moves >4 parties;
+  // fall back to a feasible local patch only if global escalate cannot avoid hard violations.
   if (localEval.hardViolations > 0 || localDiff.existingPartiesMoved > 4) {
     const escalated = greedySolve(
       event,

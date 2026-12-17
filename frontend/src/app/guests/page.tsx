@@ -9,7 +9,9 @@ import {
 } from "@/components/ConstraintBadges";
 import { PrintableTableCards } from "@/components/PrintableTableCards";
 import { useShaadi } from "@/context/ShaadiProvider";
-import { downloadSeatingCsv, partySeatCost } from "@/lib/seatingUtils";
+import type { Party, Table } from "@/lib/contracts";
+import { downloadSeatingCsv } from "@/lib/seatingExport";
+import { isDraughtTable, partySeatCost } from "@/lib/seatingUtils";
 import { getGroupStyle } from "@/lib/theme";
 
 type QuickFilter =
@@ -20,6 +22,19 @@ type QuickFilter =
   | "FEUDS"
   | "PINNED"
   | "DRAUGHT";
+
+const QUICK_FILTER_PREDICATES: Record<
+  QuickFilter,
+  (party: Party, table: Table | undefined) => boolean
+> = {
+  ALL: () => true,
+  WHEELCHAIRS: (p) => p.wheelchairs > 0,
+  ELDERS: (p) => p.elders > 0,
+  VIP: (p) => p.vip,
+  FEUDS: (p) => p.mustAvoid.length > 0,
+  PINNED: (p) => Boolean(p.pinnedTableId),
+  DRAUGHT: (_p, table) => Boolean(table && isDraughtTable(table)),
+};
 
 export default function GuestsPage() {
   const { event, activePlan, selectedStrategy } = useShaadi();
@@ -39,30 +54,26 @@ export default function GuestsPage() {
 
   const { groupOptions, counts } = useMemo(() => {
     const groups = new Set<string>();
-    const tally = {
-      all: 0,
-      wheelchairs: 0,
-      elders: 0,
-      vip: 0,
-      feuds: 0,
-      pinned: 0,
-      draught: 0,
+    const tally: Record<QuickFilter, number> = {
+      ALL: 0,
+      WHEELCHAIRS: 0,
+      ELDERS: 0,
+      VIP: 0,
+      FEUDS: 0,
+      PINNED: 0,
+      DRAUGHT: 0,
     };
     if (!event) return { groupOptions: [], counts: tally };
     const assignments = activePlan?.assignments ?? {};
 
     for (const party of event.parties) {
       groups.add(party.group);
-      tally.all += 1;
-      if (party.wheelchairs > 0) tally.wheelchairs += 1;
-      if (party.elders > 0) tally.elders += 1;
-      if (party.vip) tally.vip += 1;
-      if (party.mustAvoid.length > 0) tally.feuds += 1;
-      if (party.pinnedTableId) tally.pinned += 1;
       const tid = assignments[party.partyId];
       const table = tid ? tablesById.get(tid) : undefined;
-      if (table && (table.nearDraught || table.zone === "DRAUGHT")) {
-        tally.draught += 1;
+      for (const key of Object.keys(QUICK_FILTER_PREDICATES) as QuickFilter[]) {
+        if (QUICK_FILTER_PREDICATES[key](party, table)) {
+          tally[key] += 1;
+        }
       }
     }
 
@@ -73,31 +84,22 @@ export default function GuestsPage() {
     if (!event) return [];
     const q = query.trim().toLowerCase();
     const assignments = activePlan?.assignments ?? {};
+    const matchesQuick = QUICK_FILTER_PREDICATES[quickFilter];
 
     return event.parties.filter((party) => {
       if (groupFilter !== "ALL" && party.group !== groupFilter) return false;
 
-      if (quickFilter === "WHEELCHAIRS" && party.wheelchairs === 0) return false;
-      if (quickFilter === "ELDERS" && party.elders === 0) return false;
-      if (quickFilter === "VIP" && !party.vip) return false;
-      if (quickFilter === "FEUDS" && party.mustAvoid.length === 0) return false;
-      if (quickFilter === "PINNED" && !party.pinnedTableId) return false;
-      if (quickFilter === "DRAUGHT") {
-        const tid = assignments[party.partyId];
-        const table = tid ? tablesById.get(tid) : undefined;
-        if (!table || (!table.nearDraught && table.zone !== "DRAUGHT")) {
-          return false;
-        }
-      }
+      const tid = assignments[party.partyId];
+      const table = tid ? tablesById.get(tid) : undefined;
+      if (!matchesQuick(party, table)) return false;
 
       if (q) {
-        const tid = assignments[party.partyId] ?? "";
         const groupLabel = getGroupStyle(party.group).label;
         const avoidedNames = party.mustAvoid
           .map((id) => partiesById.get(id)?.name ?? id)
           .join(" ");
         const hay =
-          `${party.partyId} ${party.name} ${party.group} ${groupLabel} ${tid} ${avoidedNames}`.toLowerCase();
+          `${party.partyId} ${party.name} ${party.group} ${groupLabel} ${tid ?? ""} ${avoidedNames}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
@@ -118,13 +120,13 @@ export default function GuestsPage() {
   const assignments = activePlan?.assignments ?? {};
 
   const filterChips: { id: QuickFilter; label: string }[] = [
-    { id: "ALL", label: `All (${counts.all})` },
-    { id: "WHEELCHAIRS", label: `Wheelchair Buffers (${counts.wheelchairs})` },
-    { id: "ELDERS", label: `Elders (${counts.elders})` },
-    { id: "VIP", label: `VIP (${counts.vip})` },
-    { id: "FEUDS", label: `Feud-Involved (${counts.feuds})` },
-    { id: "PINNED", label: `Pinned (${counts.pinned})` },
-    { id: "DRAUGHT", label: `Draught Warning (${counts.draught})` },
+    { id: "ALL", label: `All (${counts.ALL})` },
+    { id: "WHEELCHAIRS", label: `Wheelchair Buffers (${counts.WHEELCHAIRS})` },
+    { id: "ELDERS", label: `Elders (${counts.ELDERS})` },
+    { id: "VIP", label: `VIP (${counts.VIP})` },
+    { id: "FEUDS", label: `Feud-Involved (${counts.FEUDS})` },
+    { id: "PINNED", label: `Pinned (${counts.PINNED})` },
+    { id: "DRAUGHT", label: `Draught Warning (${counts.DRAUGHT})` },
   ];
 
   const resetFilters = () => {

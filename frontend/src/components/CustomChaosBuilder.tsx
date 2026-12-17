@@ -8,11 +8,117 @@ import { GROUP_STYLES } from "@/lib/theme";
 
 type BuilderTab = "ADD_PARTY" | "UPDATE_PARTY" | "ADD_FEUD";
 
+const BUILDER_TABS: { id: BuilderTab; label: string }[] = [
+  { id: "ADD_PARTY", label: "+ Add Party" },
+  { id: "UPDATE_PARTY", label: "Update Party" },
+  { id: "ADD_FEUD", label: "New Feud" },
+];
+
 interface CustomChaosBuilderProps {
   event: ShaadiEvent;
   baseJobId: string;
   isPolling: boolean;
   onSubmitPatch: (payload: RsvpPatchRequest) => Promise<void>;
+}
+
+function clampBoundedInt(
+  raw: string,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed)) return fallback;
+  return Math.max(min, Math.min(max, parsed));
+}
+
+interface PartyCountFieldsProps {
+  idPrefix: string;
+  sizeInput: string;
+  eldersInput: string;
+  wheelchairsInput: string;
+  onSizeInput: (v: string) => void;
+  onEldersInput: (v: string) => void;
+  onWheelchairsInput: (v: string) => void;
+  onSizeBlur: () => void;
+  onEldersBlur: () => void;
+  onWheelchairsBlur: () => void;
+  effectiveSize: number;
+  threeColumn?: boolean;
+}
+
+function PartyCountFields({
+  idPrefix,
+  sizeInput,
+  eldersInput,
+  wheelchairsInput,
+  onSizeInput,
+  onEldersInput,
+  onWheelchairsInput,
+  onSizeBlur,
+  onEldersBlur,
+  onWheelchairsBlur,
+  effectiveSize,
+  threeColumn = false,
+}: PartyCountFieldsProps) {
+  return (
+    <>
+      <div>
+        <label
+          htmlFor={`${idPrefix}-size`}
+          className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1"
+        >
+          Guests
+        </label>
+        <input
+          id={`${idPrefix}-size`}
+          type="number"
+          min={1}
+          max={10}
+          value={sizeInput}
+          onChange={(e) => onSizeInput(e.target.value)}
+          onBlur={onSizeBlur}
+          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fffdf9] px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
+        />
+      </div>
+      <div>
+        <label
+          htmlFor={`${idPrefix}-elders`}
+          className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1"
+        >
+          Elders
+        </label>
+        <input
+          id={`${idPrefix}-elders`}
+          type="number"
+          min={0}
+          max={effectiveSize}
+          value={eldersInput}
+          onChange={(e) => onEldersInput(e.target.value)}
+          onBlur={onEldersBlur}
+          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fffdf9] px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
+        />
+      </div>
+      <div>
+        <label
+          htmlFor={`${idPrefix}-wheelchairs`}
+          className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1"
+        >
+          {threeColumn ? "WC Buffers" : "Wheelchair Buffers (+1 Seat Cost)"}
+        </label>
+        <input
+          id={`${idPrefix}-wheelchairs`}
+          type="number"
+          min={0}
+          max={Math.min(2, effectiveSize)}
+          value={wheelchairsInput}
+          onChange={(e) => onWheelchairsInput(e.target.value)}
+          onBlur={onWheelchairsBlur}
+          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fffdf9] px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
+        />
+      </div>
+    </>
+  );
 }
 
 export function CustomChaosBuilder({
@@ -24,9 +130,9 @@ export function CustomChaosBuilder({
   const [builderTab, setBuilderTab] = useState<BuilderTab>("ADD_PARTY");
 
   const [newName, setNewName] = useState("Mahesh Mama's Late Family");
-  const [newSize, setNewSize] = useState(4);
-  const [newElders, setNewElders] = useState(1);
-  const [newWheelchairs, setNewWheelchairs] = useState(0);
+  const [newSizeStr, setNewSizeStr] = useState("4");
+  const [newEldersStr, setNewEldersStr] = useState("1");
+  const [newWcStr, setNewWcStr] = useState("0");
   const [newGroup, setNewGroup] = useState("BRIDE_EXTENDED");
   const [newVip, setNewVip] = useState(false);
 
@@ -37,9 +143,9 @@ export function CustomChaosBuilder({
       event.parties[0]?.partyId ??
       ""
   );
-  const [patchSize, setPatchSize] = useState(4);
-  const [patchElders, setPatchElders] = useState(0);
-  const [patchWheelchairs, setPatchWheelchairs] = useState(1);
+  const [patchSizeStr, setPatchSizeStr] = useState("4");
+  const [patchEldersStr, setPatchEldersStr] = useState("0");
+  const [patchWcStr, setPatchWcStr] = useState("1");
 
   const [feudA, setFeudA] = useState(
     () =>
@@ -64,17 +170,78 @@ export function CustomChaosBuilder({
   useEffect(() => {
     const selected = event.parties.find((p) => p.partyId === patchPartyId);
     if (selected) {
-      setPatchSize(selected.size);
-      setPatchElders(selected.elders);
-      setPatchWheelchairs(selected.wheelchairs);
+      setPatchSizeStr(String(selected.size));
+      setPatchEldersStr(String(selected.elders));
+      setPatchWcStr(String(selected.wheelchairs));
     } else if (event.parties[0]) {
       setPatchPartyId(event.parties[0].partyId);
     }
   }, [event.parties, patchPartyId]);
 
+  const effectiveNewSize = clampBoundedInt(newSizeStr, 1, 10, 4);
+  const effectiveNewElders = clampBoundedInt(
+    newEldersStr,
+    0,
+    effectiveNewSize,
+    0
+  );
+  const effectiveNewWc = clampBoundedInt(
+    newWcStr,
+    0,
+    Math.min(2, effectiveNewSize),
+    0
+  );
+
+  const effectivePatchSize = clampBoundedInt(patchSizeStr, 1, 10, 4);
+  const effectivePatchElders = clampBoundedInt(
+    patchEldersStr,
+    0,
+    effectivePatchSize,
+    0
+  );
+  const effectivePatchWc = clampBoundedInt(
+    patchWcStr,
+    0,
+    Math.min(2, effectivePatchSize),
+    0
+  );
+
   const feudPartyA = event.parties.find((p) => p.partyId === feudA);
   const feudAlreadyExists = Boolean(feudPartyA?.mustAvoid.includes(feudB));
   const feudInvalid = feudA === feudB || feudAlreadyExists;
+
+  const maxTableCapacity = Math.max(
+    10,
+    ...event.tables.map((t) => t.capacity)
+  );
+  const previewSeatCost =
+    builderTab === "ADD_PARTY"
+      ? effectiveNewSize + effectiveNewWc
+      : builderTab === "UPDATE_PARTY"
+      ? effectivePatchSize + effectivePatchWc
+      : 0;
+  const exceedsMaxTableCap =
+    builderTab !== "ADD_FEUD" && previewSeatCost > maxTableCapacity;
+
+  const commitNewFields = () => {
+    const sz = clampBoundedInt(newSizeStr, 1, 10, 4);
+    const el = clampBoundedInt(newEldersStr, 0, sz, 0);
+    const wc = clampBoundedInt(newWcStr, 0, Math.min(2, sz), 0);
+    setNewSizeStr(String(sz));
+    setNewEldersStr(String(el));
+    setNewWcStr(String(wc));
+    return { sz, el, wc };
+  };
+
+  const commitPatchFields = () => {
+    const sz = clampBoundedInt(patchSizeStr, 1, 10, 4);
+    const el = clampBoundedInt(patchEldersStr, 0, sz, 0);
+    const wc = clampBoundedInt(patchWcStr, 0, Math.min(2, sz), 0);
+    setPatchSizeStr(String(sz));
+    setPatchEldersStr(String(el));
+    setPatchWcStr(String(wc));
+    return { sz, el, wc };
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,16 +250,16 @@ export function CustomChaosBuilder({
     let payload: RsvpPatchRequest = { baseJobId };
 
     if (builderTab === "ADD_PARTY") {
-      const clampedSize = Math.max(1, Math.min(10, newSize));
+      const { sz, el, wc } = commitNewFields();
       payload = {
         baseJobId,
         addedParties: [
           {
             partyId: nextPartyId(event),
             name: newName.trim() || "Late Guest Party",
-            size: clampedSize,
-            elders: Math.max(0, Math.min(clampedSize, newElders)),
-            wheelchairs: Math.max(0, Math.min(clampedSize, newWheelchairs)),
+            size: sz,
+            elders: el,
+            wheelchairs: wc,
             group: newGroup,
             vip: newVip,
             mustAvoid: [],
@@ -101,15 +268,15 @@ export function CustomChaosBuilder({
         ],
       };
     } else if (builderTab === "UPDATE_PARTY") {
-      const clampedSize = Math.max(1, Math.min(10, patchSize));
+      const { sz, el, wc } = commitPatchFields();
       payload = {
         baseJobId,
         updatedParties: [
           {
             partyId: patchPartyId,
-            size: clampedSize,
-            elders: Math.max(0, Math.min(clampedSize, patchElders)),
-            wheelchairs: Math.max(0, Math.min(clampedSize, patchWheelchairs)),
+            size: sz,
+            elders: el,
+            wheelchairs: wc,
           },
         ],
       };
@@ -123,6 +290,18 @@ export function CustomChaosBuilder({
     await onSubmitPatch(payload);
   };
 
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    idx: number
+  ) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const delta = e.key === "ArrowRight" ? 1 : -1;
+    const next =
+      BUILDER_TABS[(idx + delta + BUILDER_TABS.length) % BUILDER_TABS.length];
+    setBuilderTab(next.id);
+  };
+
   return (
     <div className="rounded-xl border border-[var(--border-subtle)] bg-white p-4 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -134,17 +313,16 @@ export function CustomChaosBuilder({
           aria-label="Late-RSVP patch operation"
           className="flex items-center gap-1 rounded-lg bg-[#ece6da] p-0.5 text-xs"
         >
-          {[
-            { id: "ADD_PARTY" as const, label: "+ Add Party" },
-            { id: "UPDATE_PARTY" as const, label: "Update Party" },
-            { id: "ADD_FEUD" as const, label: "New Feud" },
-          ].map((tab) => (
+          {BUILDER_TABS.map((tab, idx) => (
             <button
               key={tab.id}
+              id={`chaos-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={builderTab === tab.id}
+              aria-controls="chaos-builder-panel"
               onClick={() => setBuilderTab(tab.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
               className={`tactile-btn rounded-md px-2.5 py-1 text-[11px] font-semibold ${
                 builderTab === tab.id
                   ? "bg-[#0d2824] text-[#f6f3ec]"
@@ -157,7 +335,13 @@ export function CustomChaosBuilder({
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+      <form
+        id="chaos-builder-panel"
+        role="tabpanel"
+        aria-labelledby={`chaos-tab-${builderTab}`}
+        onSubmit={handleSubmit}
+        className="space-y-3 text-xs"
+      >
         {builderTab === "ADD_PARTY" && (
           <div className="grid grid-cols-2 gap-2.5">
             <div className="col-span-2">
@@ -176,73 +360,21 @@ export function CustomChaosBuilder({
                 required
               />
             </div>
-            <div>
-              <label
-                htmlFor="chaos-party-size"
-                className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1"
-              >
-                Guests
-              </label>
-              <input
-                id="chaos-party-size"
-                type="number"
-                min={1}
-                max={10}
-                value={newSize}
-                onChange={(e) => {
-                  const val = Math.max(1, Math.min(10, Number(e.target.value)));
-                  setNewSize(val);
-                  setNewElders((prev) => Math.min(prev, val));
-                  setNewWheelchairs((prev) => Math.min(prev, val));
-                }}
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fffdf9] px-3 py-1.5 text-base sm:text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="chaos-party-elders"
-                className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1"
-              >
-                Elders
-              </label>
-              <input
-                id="chaos-party-elders"
-                type="number"
-                min={0}
-                max={newSize}
-                value={newElders}
-                onChange={(e) =>
-                  setNewElders(
-                    Math.max(0, Math.min(newSize, Number(e.target.value)))
-                  )
-                }
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fffdf9] px-3 py-1.5 text-base sm:text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="chaos-party-wheelchairs"
-                className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1"
-              >
-                Wheelchair Buffers (+1 Seat Cost)
-              </label>
-              <input
-                id="chaos-party-wheelchairs"
-                type="number"
-                min={0}
-                max={Math.min(2, newSize)}
-                value={newWheelchairs}
-                onChange={(e) =>
-                  setNewWheelchairs(
-                    Math.max(
-                      0,
-                      Math.min(Math.min(2, newSize), Number(e.target.value))
-                    )
-                  )
-                }
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fffdf9] px-3 py-1.5 text-base sm:text-xs tabular-nums"
-              />
-            </div>
+
+            <PartyCountFields
+              idPrefix="chaos-party"
+              sizeInput={newSizeStr}
+              eldersInput={newEldersStr}
+              wheelchairsInput={newWcStr}
+              onSizeInput={setNewSizeStr}
+              onEldersInput={setNewEldersStr}
+              onWheelchairsInput={setNewWcStr}
+              onSizeBlur={commitNewFields}
+              onEldersBlur={commitNewFields}
+              onWheelchairsBlur={commitNewFields}
+              effectiveSize={effectiveNewSize}
+            />
+
             <div>
               <label
                 htmlFor="chaos-party-group"
@@ -297,73 +429,21 @@ export function CustomChaosBuilder({
                 ))}
               </select>
             </div>
-            <div>
-              <label
-                htmlFor="chaos-update-size"
-                className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1"
-              >
-                Guests
-              </label>
-              <input
-                id="chaos-update-size"
-                type="number"
-                min={1}
-                max={10}
-                value={patchSize}
-                onChange={(e) => {
-                  const val = Math.max(1, Math.min(10, Number(e.target.value)));
-                  setPatchSize(val);
-                  setPatchElders((prev) => Math.min(prev, val));
-                  setPatchWheelchairs((prev) => Math.min(prev, val));
-                }}
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fffdf9] px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="chaos-update-elders"
-                className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1"
-              >
-                Elders
-              </label>
-              <input
-                id="chaos-update-elders"
-                type="number"
-                min={0}
-                max={patchSize}
-                value={patchElders}
-                onChange={(e) =>
-                  setPatchElders(
-                    Math.max(0, Math.min(patchSize, Number(e.target.value)))
-                  )
-                }
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fffdf9] px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="chaos-update-wheelchairs"
-                className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1"
-              >
-                WC Buffers
-              </label>
-              <input
-                id="chaos-update-wheelchairs"
-                type="number"
-                min={0}
-                max={Math.min(2, patchSize)}
-                value={patchWheelchairs}
-                onChange={(e) =>
-                  setPatchWheelchairs(
-                    Math.max(
-                      0,
-                      Math.min(Math.min(2, patchSize), Number(e.target.value))
-                    )
-                  )
-                }
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[#fffdf9] px-2.5 py-1.5 text-base sm:text-xs tabular-nums"
-              />
-            </div>
+
+            <PartyCountFields
+              idPrefix="chaos-update"
+              sizeInput={patchSizeStr}
+              eldersInput={patchEldersStr}
+              wheelchairsInput={patchWcStr}
+              onSizeInput={setPatchSizeStr}
+              onEldersInput={setPatchEldersStr}
+              onWheelchairsInput={setPatchWcStr}
+              onSizeBlur={commitPatchFields}
+              onEldersBlur={commitPatchFields}
+              onWheelchairsBlur={commitPatchFields}
+              effectiveSize={effectivePatchSize}
+              threeColumn
+            />
           </div>
         )}
 
@@ -418,6 +498,25 @@ export function CustomChaosBuilder({
                   : "These two parties already have a Feud between them."}
               </p>
             )}
+          </div>
+        )}
+
+        {builderTab !== "ADD_FEUD" && (
+          <div
+            className={`rounded-lg px-2.5 py-1.5 text-[11px] tabular-nums flex items-center justify-between gap-2 ${
+              exceedsMaxTableCap
+                ? "border border-rose-200 bg-rose-50 text-[#b91c1c] font-medium"
+                : "bg-[#f8f5ee] text-[var(--ink-secondary)]"
+            }`}
+          >
+            <span>
+              {exceedsMaxTableCap
+                ? "Exceeds single-table max capacity — solver will reject with FAILED"
+                : "Combined Seat Cost (Guests + Wheelchair Buffers)"}
+            </span>
+            <span className="font-mono font-bold shrink-0">
+              {previewSeatCost}/{maxTableCapacity}
+            </span>
           </div>
         )}
 

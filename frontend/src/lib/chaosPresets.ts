@@ -1,4 +1,9 @@
-import type { RsvpPatchRequest, SeatingJob, ShaadiEvent } from "./contracts";
+import type {
+  Party,
+  RsvpPatchRequest,
+  SeatingJob,
+  ShaadiEvent,
+} from "./contracts";
 import { resolveCandidatePlan } from "./seatingUtils";
 
 export interface ChaosPreset {
@@ -19,6 +24,23 @@ export function nextPartyId(event: ShaadiEvent, offset: number = 0): string {
     return match ? Math.max(max, Number(match[1])) : max;
   }, 105);
   return `P${maxNum + 1 + offset}`;
+}
+
+function findNonAccessibleSeatedParties(
+  event: ShaadiEvent,
+  activeJob: SeatingJob,
+  preferredStrategy?: string
+): { nonAccessible: Party[]; assignments: Record<string, string> } {
+  const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
+  const plan = resolveCandidatePlan(activeJob, preferredStrategy);
+  const assignments = plan?.assignments ?? {};
+  const nonAccessible = event.parties.filter((p) => {
+    if (p.wheelchairs > 0 || p.pinnedTableId) return false;
+    const tid = assignments[p.partyId];
+    const table = tid ? tablesById.get(tid) : undefined;
+    return Boolean(table && !table.wheelchairAccessible);
+  });
+  return { nonAccessible, assignments };
 }
 
 export const CHAOS_PRESETS: ChaosPreset[] = [
@@ -60,17 +82,13 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
       "Upgrades an already-seated non-accessible party to require 1 Wheelchair Buffer (+1 wide-aisle seat), sparking clean swaps.",
     badge: "2-Table Swap Proof",
     buildPayload: (event, activeJob, preferredStrategy) => {
-      const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
-      const activePlan = resolveCandidatePlan(activeJob, preferredStrategy);
-      const assignments = activePlan?.assignments ?? {};
-
+      const { nonAccessible } = findNonAccessibleSeatedParties(
+        event,
+        activeJob,
+        preferredStrategy
+      );
       const target =
-        event.parties.find((p) => {
-          if (p.wheelchairs > 0 || p.pinnedTableId) return false;
-          const tid = assignments[p.partyId];
-          const table = tid ? tablesById.get(tid) : undefined;
-          return Boolean(table && !table.wheelchairAccessible);
-        }) ??
+        nonAccessible[0] ??
         event.parties.find((p) => p.wheelchairs === 0 && !p.pinnedTableId) ??
         event.parties[0];
 
@@ -96,18 +114,12 @@ export const CHAOS_PRESETS: ChaosPreset[] = [
       const id2 = nextPartyId(event, 1);
       const id3 = nextPartyId(event, 2);
       const id4 = nextPartyId(event, 3);
-      const activePlan = resolveCandidatePlan(activeJob, preferredStrategy);
-      const assignments = activePlan?.assignments ?? {};
-      const tablesById = new Map(event.tables.map((t) => [t.tableId, t]));
-
-      const nonAccessibleTargets = event.parties
-        .filter((p) => {
-          if (p.wheelchairs > 0 || p.pinnedTableId) return false;
-          const tid = assignments[p.partyId];
-          const t = tid ? tablesById.get(tid) : undefined;
-          return Boolean(t && !t.wheelchairAccessible);
-        })
-        .slice(0, 3);
+      const { nonAccessible, assignments } = findNonAccessibleSeatedParties(
+        event,
+        activeJob,
+        preferredStrategy
+      );
+      const nonAccessibleTargets = nonAccessible.slice(0, 3);
 
       // Force same-table roommates into new feuds so multiple tables reshuffle and trigger >4 moves
       const tableOccupants = new Map<string, string[]>();
