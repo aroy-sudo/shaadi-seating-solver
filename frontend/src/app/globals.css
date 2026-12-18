@@ -1,0 +1,209 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f4f1ea;
+  --surface: #ffffff;
+  --surface-board: #fffdf9;
+  --surface-muted: #ece6da;
+  --border-subtle: #dcd4c6;
+  --border-strong: #c5baa8;
+  --ink-primary: #131a18;
+  --ink-secondary: #535c57;
+
+  /* Deep Peacock Emerald Command Rail */
+  --rail-bg: #0d2824;
+  --rail-surface: #153933;
+  --rail-hover: #12312c;
+  --rail-border: #1e463f;
+  --rail-ink: #f6f3ec;
+  --rail-muted: #a6bdb7;
+
+  /* Luxury Hospitality Accents */
+  --accent-brass: #c27d18;
+  --accent-brass-bright: #e3b65b;
+  --accent-burgundy: #8e2638;
+  --accent-emerald: #047857;
+  --accent-slate-blue: #294c7a;
+  --accent-crimson: #b91c1c;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+body {
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #f3d796;
+  color: #0d2824;
+}
+
+:focus-visible {
+  outline: 2px solid #c27d18;
+  outline-offset: 2px;
+}
+
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.tactile-btn {
+  transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@keyframes popoverEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.popover-enter {
+  animation: popoverEnter 160ms var(--ease-out) forwards;
+}
+
+@keyframes ringPulse {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(1.08);
+  }
+}
+
+.svg-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ringPulse 2.1s var(--ease-out) infinite;
+}
+
+@keyframes flowTrail {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.svg-move-flow {
+  stroke-dasharray: 10 6;
+  animation: flowTrail 1.15s linear infinite;
+}
+
+@keyframes shiftHalo {
+  0%, 100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.svg-shift-halo {
+  animation: shiftHalo 1.2s var(--ease-out) 2 forwards;
+}
+
+.svg-smooth-fill {
+  transition:
+    fill 280ms var(--ease-out),
+    stroke 280ms var(--ease-out),
+    stroke-dashoffset 450ms var(--ease-out),
+    opacity 200ms ease;
+}
+
+@keyframes heaterBreathe {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.svg-heater-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: heaterBreathe 4.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .tactile-btn,
+  .popover-enter,
+  .svg-pulse-ring,
+  .svg-move-flow,
+  .svg-shift-halo,
+  .svg-heater-breathe,
+  .svg-smooth-fill {
+    animation: none !important;
+    transition: none !important;
+  }
+  .tactile-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom architectural scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c5baa8;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9fa7a1;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

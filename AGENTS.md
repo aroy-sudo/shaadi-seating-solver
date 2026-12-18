@@ -67,3 +67,19 @@ Every agent MUST run and pass its lane verification command before completing wo
   ```
 
 Also run `python3 contracts/validate_contracts.py` whenever verifying contract compatibility.
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues (`aroy-sudo/shaadi-seating-solver`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Canonical five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` and `docs/adr/` at repo root). See `docs/agents/domain.md`.
