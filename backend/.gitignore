@@ -1,0 +1,7 @@
+.venv
+.pytest_cache
+.env
+/demo_visualizer
+AWS_DEPLOYMENT.md
+*.txt
+*.db
