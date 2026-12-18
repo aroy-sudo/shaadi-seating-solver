@@ -75,6 +75,42 @@ def test_seed_demo_list_roster_and_pin_party_rollback(
     assert re_solve.status_code == 200
 
 
+def test_analyze_media_bridges_runners_and_filters_specks(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Tablecloths split by dark center runners bridge cleanly while string-light specks never form 1-seat tables."""
+    img = Image.new("RGB", (740, 880), (118, 92, 74))
+    draw = ImageDraw.Draw(img)
+    # 4 rectangular tables with dark maroon center runners + 2 round tables with dark floral centers
+    for cx, cy in [(380, 320), (380, 620)]:
+        draw.ellipse((cx - 52, cy - 52, cx + 52, cy + 52), fill=(238, 224, 210))
+        draw.ellipse((cx - 18, cy - 18, cx + 18, cy + 18), fill=(85, 22, 24))
+    for cx, cy in [(380, 470), (540, 400), (540, 560)]:
+        draw.rectangle((cx - 46, cy - 64, cx + 46, cy + 64), fill=(236, 222, 206))
+        draw.rectangle((cx - 10, cy - 64, cx + 10, cy + 64), fill=(90, 20, 24))
+    # Stray warm fairy-light specks that previously caused 1-seat virtual tables
+    for sy in range(280, 740, 24):
+        draw.ellipse((248, sy, 258, sy + 10), fill=(252, 240, 200))
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    ev = client.post(
+        "/v1/events",
+        headers=auth_headers,
+        json={"name": "Runner Bridge Scan", "event_type": "RECEPTION", "event_date": "2026-12-23T19:00:00Z"},
+    ).json()
+    resp = client.post(
+        f"/v1/events/{ev['event_id']}/scan/analyze-media?auto_approve=true",
+        headers=auth_headers,
+        files={"file": ("runner_hall.png", buf.getvalue(), "image/png")},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    table_features = [f for f in body["floorplan"]["features"] if f["properties"].get("feature_kind") == "TABLE"]
+    assert 5 <= len(table_features) <= 7
+    assert all(f["properties"]["capacity"] >= 6 for f in table_features)
+
+
 def test_analyze_media_opencv_fallback_without_yolo_weights(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:

@@ -164,10 +164,15 @@ def build_layout(
             leftover_chairs.append((cx, cz))
 
     if leftover_chairs:
+        min_virtual_chairs = 4 if tables else 2
         clusters = _single_linkage_clusters(leftover_chairs, eps=1.2)
         for grp in clusters:
+            if len(grp) < min_virtual_chairs:
+                continue
             grp_pts = [leftover_chairs[i] for i in grp]
             for sub_pts in _split_along_principal_axis(grp_pts, max_group_size=10):
+                if len(sub_pts) < min_virtual_chairs:
+                    continue
                 hull = MultiPoint(sub_pts).convex_hull.buffer(0.35, resolution=4)
                 c_pt = hull.centroid
                 table_entries.append(

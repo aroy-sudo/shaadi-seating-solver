@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useResolver } from "@/context/ResolverProvider";
+import { ScanDetectionImage } from "./ScanDetectionImage";
 
 interface VenueScannerModalProps {
   open: boolean;
@@ -86,8 +87,8 @@ export function VenueScannerModal({
       aria-label="Scan Wedding Venue Photo or Video"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
     >
-      <div className="w-full max-w-3xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-white shadow-2xl flex flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[#0d2824] px-5 py-3.5 text-[#f6f3ec]">
+      <div className="w-full max-w-3xl max-h-[90dvh] rounded-2xl border border-[var(--border-subtle)] bg-white shadow-2xl flex flex-col overflow-hidden">
+        <div className="shrink-0 flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[#0d2824] px-5 py-3.5 text-[#f6f3ec]">
           <div className="flex items-center gap-2">
             <Camera className="h-4 w-4 text-[#e3b65b]" />
             <div>
@@ -109,7 +110,7 @@ export function VenueScannerModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {/* Options Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-[var(--border-subtle)] bg-[#fbf9f4] p-3 text-xs">
             <div>
@@ -246,41 +247,12 @@ export function VenueScannerModal({
                 </span>
               </div>
 
-              <div className="relative rounded-lg overflow-hidden border border-[var(--border-subtle)] bg-[#1f1916] max-h-[240px] flex items-center justify-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={lastScanPreview.imageUrl}
-                  alt={lastScanPreview.fileName}
-                  className="block max-h-[240px] w-auto object-contain"
-                />
-                <svg
-                  viewBox="0 0 1000 1000"
-                  preserveAspectRatio="none"
-                  className="absolute inset-0 w-full h-full pointer-events-none"
-                >
-                  {lastScanPreview.detectionBoxes.map((b, i) => {
-                    const [x1, y1, x2, y2] = b.norm_xyxy;
-                    const stroke =
-                      b.cls_name === "dining table"
-                        ? "#38bdf8"
-                        : b.cls_name === "couch"
-                        ? "#f59e0b"
-                        : "#34d399";
-                    return (
-                      <rect
-                        key={i}
-                        x={x1 * 1000}
-                        y={y1 * 1000}
-                        width={Math.max(4, (x2 - x1) * 1000)}
-                        height={Math.max(4, (y2 - y1) * 1000)}
-                        fill="none"
-                        stroke={stroke}
-                        strokeWidth={b.cls_name === "chair" ? "1.6" : "2.6"}
-                      />
-                    );
-                  })}
-                </svg>
-              </div>
+              <ScanDetectionImage
+                imageUrl={lastScanPreview.imageUrl}
+                alt={lastScanPreview.fileName}
+                boxes={lastScanPreview.detectionBoxes}
+                maxHeightClass="max-h-[240px]"
+              />
 
               <div className="flex justify-end">
                 <button

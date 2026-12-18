@@ -90,53 +90,46 @@ def _synthesize_chairs_around_table(
     return out
 
 
-def analyze_media_with_opencv(
-    media_path: Path,
-    conf: float = 0.25,
-) -> FallbackVisionOutput:
-    """
-    Extract bright/draped dining tables, small surrounding chairs, and optional stage zone
-    from a banquet image/video using OpenCV contour analysis and build a canonical metric layout.
-    """
-    frame_bgr, media_kind = load_media_keyframe(media_path)
-    h_px, w_px = frame_bgr.shape[:2]
+def _box_ios(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
+    ix1 = max(a[0], b[0])
+    iy1 = max(a[1], b[1])
+    ix2 = min(a[2], b[2])
+    iy2 = min(a[3], b[3])
+    if ix2 <= ix1 or iy2 <= iy1:
+        return 0.0
+    inter = (ix2 - ix1) * (iy2 - iy1)
+    area_a = max(1.0, (a[2] - a[0]) * (a[3] - a[1]))
+    area_b = max(1.0, (b[2] - b[0]) * (b[3] - b[1]))
+    return inter / min(area_a, area_b)
+
+
+def _extract_table_and_stage_candidates(
+    mask: np.ndarray,
+    w_px: int,
+    h_px: int,
+    min_extent: float = 0.40,
+    max_aspect: float = 2.8,
+) -> tuple[list[tuple[float, float, float, float, bool, float]], Detection | None, list[Detection]]:
+    """Extract stage riser, dining tables, and raw chair contours from a binary mask."""
     img_area = float(max(1, h_px * w_px))
-
-    gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-
-    # Highlight bright/draped surfaces (tablecloths & stage risers) over darker flooring
-    _, otsu = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    adapt = cv2.adaptiveThreshold(
-        blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 41, -8
-    )
-    mask = cv2.bitwise_and(otsu, adapt)
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    cleaned = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=1)
-    cleaned = cv2.morphologyEx(cleaned, cv2.MORPH_CLOSE, kernel, iterations=1)
-
-    contours, _ = cv2.findContours(cleaned, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
-    raw_tables: list[tuple[float, float, float, float, bool]] = []
-    raw_chairs: list[Detection] = []
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    tables: list[tuple[float, float, float, float, bool, float]] = []
+    chairs: list[Detection] = []
     stage_det: Detection | None = None
 
     for cnt in contours:
         area = cv2.contourArea(cnt)
         area_frac = area / img_area
         x, y, bw, bh = cv2.boundingRect(cnt)
-        if bw < 6 or bh < 6:
+        if bw < 8 or bh < 8:
             continue
-
-        # Ignore full-frame borders
         if bw > 0.85 * w_px and bh > 0.85 * h_px:
             continue
 
         aspect = max(bw, bh) / max(1, min(bw, bh))
         rect_extent = area / max(1.0, float(bw * bh))
 
-        # Large top/side stage or mandap riser platform
-        if 0.035 < area_frac <= 0.22 and (y < 0.30 * h_px or aspect >= 2.2) and stage_det is None:
+        if 0.035 < area_frac <= 0.24 and (y < 0.30 * h_px or aspect >= 2.2) and rect_extent >= 0.42 and stage_det is None:
             stage_det = Detection(
                 cls_name="couch",
                 cls_id=57,
@@ -145,13 +138,16 @@ def analyze_media_with_opencv(
             )
             continue
 
-        # Banquet tables (typically 0.4% to 6% of image area)
-        if 0.004 <= area_frac <= 0.065 and aspect <= 3.2 and rect_extent >= 0.48:
-            raw_tables.append(
-                (float(x), float(y), float(x + bw), float(y + bh), aspect >= 1.38)
+        # Ignore top curtain edges & thin 1D light strings
+        if y < 0.03 * h_px and bh < 0.07 * h_px:
+            continue
+
+        if 0.0045 <= area_frac <= 0.065 and aspect <= max_aspect and rect_extent >= min_extent:
+            tables.append(
+                (float(x), float(y), float(x + bw), float(y + bh), aspect >= 1.35, area)
             )
-        elif 0.0002 <= area_frac < 0.0038 and aspect <= 2.2:
-            raw_chairs.append(
+        elif 0.00035 <= area_frac < 0.0024 and aspect <= 2.0 and rect_extent >= 0.38:
+            chairs.append(
                 Detection(
                     cls_name="chair",
                     cls_id=56,
@@ -160,6 +156,77 @@ def analyze_media_with_opencv(
                 )
             )
 
+    return tables, stage_det, chairs
+
+
+def analyze_media_with_opencv(
+    media_path: Path,
+    conf: float = 0.25,
+) -> FallbackVisionOutput:
+    """
+    Extract bright/draped dining tables (bridging dark center table runners & florals),
+    small surrounding chairs, and optional stage zone from a banquet image/video using OpenCV.
+    """
+    frame_bgr, media_kind = load_media_keyframe(media_path)
+    h_px, w_px = frame_bgr.shape[:2]
+
+    gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    lab = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2LAB)
+    l_chan, _, _ = cv2.split(lab)
+
+    # Pass 1: Global Otsu & adaptive mask (ideal for clean contrast floors & studio samples)
+    _, otsu = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    adapt = cv2.adaptiveThreshold(
+        blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 41, -8
+    )
+    kernel_sm = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    otsu_mask = cv2.bitwise_and(otsu, adapt)
+    otsu_clean = cv2.morphologyEx(otsu_mask, cv2.MORPH_OPEN, kernel_sm, iterations=1)
+    otsu_clean = cv2.morphologyEx(otsu_clean, cv2.MORPH_CLOSE, kernel_sm, iterations=1)
+
+    otsu_tables, stage_det, otsu_chairs = _extract_table_and_stage_candidates(
+        otsu_clean, w_px, h_px, min_extent=0.45, max_aspect=3.0
+    )
+
+    # Pass 2: Local-contrast LAB luminance + anisotropic closing to bridge center table runners
+    min_dim = min(w_px, h_px)
+    bg_k = max(31, (min_dim // 7) | 1)
+    bg_l = cv2.medianBlur(l_chan, bg_k)
+    diff_l = cv2.subtract(l_chan, bg_l)
+    _, m_diff = cv2.threshold(diff_l, 26, 255, cv2.THRESH_BINARY)
+    _, m_bright = cv2.threshold(l_chan, 140, 255, cv2.THRESH_BINARY)
+    m_cloth = cv2.bitwise_and(m_diff, m_bright)
+
+    k_sparkle = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (max(3, min(7, min_dim // 120) | 1),) * 2
+    )
+    m_clean = cv2.morphologyEx(m_cloth, cv2.MORPH_OPEN, k_sparkle, iterations=1)
+    kx = max(9, int(round(0.036 * min_dim)) | 1)
+    ky = max(7, int(round(0.028 * min_dim)) | 1)
+    k_bridge = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kx, ky))
+    m_bridged = cv2.morphologyEx(m_clean, cv2.MORPH_CLOSE, k_bridge, iterations=1)
+
+    lab_tables, lab_stage, lab_chairs = _extract_table_and_stage_candidates(
+        m_bridged, w_px, h_px, min_extent=0.38, max_aspect=2.6
+    )
+    if stage_det is None:
+        stage_det = lab_stage
+
+    # Prefer bridged LAB candidates if they reconstruct multi-part tables cleanly, merged with non-overlapping Otsu tables
+    merged_tables: list[tuple[float, float, float, float, bool]] = []
+    combined = sorted(
+        [(x1, y1, x2, y2, r, a, "lab") for x1, y1, x2, y2, r, a in lab_tables]
+        + [(x1, y1, x2, y2, r, a, "otsu") for x1, y1, x2, y2, r, a in otsu_tables],
+        key=lambda item: (-item[5], 0 if item[6] == "lab" else 1),
+    )
+    for x1, y1, x2, y2, is_rect, _area, _src in combined:
+        cand_box = (x1, y1, x2, y2)
+        if any(_box_ios(cand_box, (mx1, my1, mx2, my2)) >= 0.45 for mx1, my1, mx2, my2, _ in merged_tables):
+            continue
+        merged_tables.append((x1, y1, x2, y2, is_rect))
+
+    raw_tables = merged_tables
     detections: list[Detection] = []
     for x1, y1, x2, y2, _is_rect in raw_tables[:24]:
         detections.append(
@@ -202,19 +269,27 @@ def analyze_media_with_opencv(
     if stage_det is not None:
         detections.append(stage_det)
 
-    # Pair detected chairs per table; synthesize perimeter chairs for tables without close detections
-    chair_dets: list[Detection] = list(raw_chairs)
+    # Only keep raw chairs within a tight ring around real detected tables (drop background string lights/glints)
+    raw_chairs_pool = otsu_chairs + lab_chairs
+    chair_dets: list[Detection] = []
     for x1, y1, x2, y2, is_rect in raw_tables[:24]:
         cx = 0.5 * (x1 + x2)
         cy = 0.5 * (y1 + y2)
-        radius = 0.65 * max(x2 - x1, y2 - y1) + max(18.0, 0.03 * min(w_px, h_px))
-        near = [
-            cd
-            for cd in raw_chairs
-            if math.hypot(0.5 * (cd.xyxy[0] + cd.xyxy[2]) - cx, 0.5 * (cd.xyxy[1] + cd.xyxy[3]) - cy)
-            <= radius
-        ]
-        if len(near) < 3:
+        max_side = max(x2 - x1, y2 - y1)
+        min_r = 0.25 * min(x2 - x1, y2 - y1)
+        max_r = 0.72 * max_side + max(14.0, 0.025 * min_dim)
+        near: list[Detection] = []
+        for cd in raw_chairs_pool:
+            ccx = 0.5 * (cd.xyxy[0] + cd.xyxy[2])
+            ccy = 0.5 * (cd.xyxy[1] + cd.xyxy[3])
+            dist = math.hypot(ccx - cx, ccy - cy)
+            if min_r <= dist <= max_r and not any(
+                _box_ios(cd.xyxy, kept.xyxy) >= 0.4 for kept in near
+            ):
+                near.append(cd)
+        if len(near) >= 4:
+            chair_dets.extend(near[:12])
+        else:
             chair_dets.extend(_synthesize_chairs_around_table(x1, y1, x2, y2, is_rect, w_px, h_px))
 
     detections.extend(chair_dets)

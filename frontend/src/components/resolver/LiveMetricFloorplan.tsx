@@ -18,6 +18,7 @@ import {
   Maximize2,
 } from "lucide-react";
 import type { UploadedScanPreview } from "@/context/ResolverProvider";
+import { ScanDetectionImage } from "./ScanDetectionImage";
 import type {
   ConstraintSummaryView,
   FloorplanGeoJSONView,
@@ -576,43 +577,12 @@ export function LiveMetricFloorplan({
               </span>
             </div>
 
-            <div className="relative rounded-lg overflow-hidden border border-[var(--border-subtle)] bg-[#1f1916]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={scanPreview.imageUrl}
-                alt={scanPreview.fileName}
-                className="block w-full h-auto max-h-[380px] object-contain"
-              />
-              <svg
-                viewBox="0 0 1000 1000"
-                preserveAspectRatio="none"
-                className="absolute inset-0 w-full h-full pointer-events-none"
-              >
-                {scanPreview.detectionBoxes.map((box, idx) => {
-                  const [x1, y1, x2, y2] = box.norm_xyxy;
-                  const col =
-                    box.cls_name === "dining table"
-                      ? "#38bdf8"
-                      : box.cls_name === "couch"
-                      ? "#f59e0b"
-                      : "#34d399";
-                  return (
-                    <g key={idx}>
-                      <rect
-                        x={x1 * 1000}
-                        y={y1 * 1000}
-                        width={Math.max(4, (x2 - x1) * 1000)}
-                        height={Math.max(4, (y2 - y1) * 1000)}
-                        fill={col}
-                        fillOpacity="0.12"
-                        stroke={col}
-                        strokeWidth={box.cls_name === "chair" ? "1.6" : "2.8"}
-                      />
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
+            <ScanDetectionImage
+              imageUrl={scanPreview.imageUrl}
+              alt={scanPreview.fileName}
+              boxes={scanPreview.detectionBoxes}
+              maxHeightClass="max-h-[380px]"
+            />
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-secondary)]">
               <span>
