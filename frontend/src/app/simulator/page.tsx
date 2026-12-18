@@ -13,12 +13,22 @@ import {
   UnseatedSolvePrompt,
 } from "@/components/ChaosPanels";
 import { CustomChaosBuilder } from "@/components/CustomChaosBuilder";
+import { LiveSimulatorView } from "@/components/resolver/LiveSimulatorView";
+import { useResolver } from "@/context/ResolverProvider";
 import { useShaadi } from "@/context/ShaadiProvider";
 import { CHAOS_PRESETS } from "@/lib/chaosPresets";
 
 type SimulatorTab = "PRESETS" | "CUSTOM";
 
 export default function SimulatorPage() {
+  const { workspaceMode } = useResolver();
+  if (workspaceMode === "live") {
+    return <LiveSimulatorView />;
+  }
+  return <ShowcaseSimulatorPage />;
+}
+
+function ShowcaseSimulatorPage() {
   const {
     event,
     activeJob,

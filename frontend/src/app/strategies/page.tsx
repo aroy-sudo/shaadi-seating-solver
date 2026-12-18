@@ -18,6 +18,8 @@ import {
   BanquetFloorplan,
   type FloorplanLens,
 } from "@/components/BanquetFloorplan";
+import { LiveStrategiesView } from "@/components/resolver/LiveStrategiesView";
+import { useResolver } from "@/context/ResolverProvider";
 import { useShaadi } from "@/context/ShaadiProvider";
 import { STRATEGY_META } from "@/lib/theme";
 
@@ -64,6 +66,14 @@ function normalizeWeights(w: number, f: number, v: number) {
 }
 
 export default function StrategiesPage() {
+  const { workspaceMode } = useResolver();
+  if (workspaceMode === "live") {
+    return <LiveStrategiesView />;
+  }
+  return <ShowcaseStrategiesPage />;
+}
+
+function ShowcaseStrategiesPage() {
   const {
     event,
     activeJob,

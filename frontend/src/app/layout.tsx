@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Manrope } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
+import { ResolverProvider } from "@/context/ResolverProvider";
 import { ShaadiProvider } from "@/context/ShaadiProvider";
 import "./globals.css";
 
@@ -33,9 +34,11 @@ export default function RootLayout({
       className={`${manrope.variable} ${jetbrainsMono.variable}`}
     >
       <body className="antialiased min-h-screen font-sans bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
-        <ShaadiProvider>
-          <AppShell>{children}</AppShell>
-        </ShaadiProvider>
+        <ResolverProvider>
+          <ShaadiProvider>
+            <AppShell>{children}</AppShell>
+          </ShaadiProvider>
+        </ResolverProvider>
       </body>
     </html>
   );

@@ -8,6 +8,8 @@ import {
   ThermalZoneBadge,
 } from "@/components/ConstraintBadges";
 import { PrintableTableCards } from "@/components/PrintableTableCards";
+import { LiveGuestsView } from "@/components/resolver/LiveGuestsView";
+import { useResolver } from "@/context/ResolverProvider";
 import { useShaadi } from "@/context/ShaadiProvider";
 import type { Party, Table } from "@/lib/contracts";
 import { downloadSeatingCsv } from "@/lib/seatingExport";
@@ -41,6 +43,14 @@ const QUICK_FILTER_PREDICATES: Record<
 };
 
 export default function GuestsPage() {
+  const { workspaceMode } = useResolver();
+  if (workspaceMode === "live") {
+    return <LiveGuestsView />;
+  }
+  return <ShowcaseGuestsPage />;
+}
+
+function ShowcaseGuestsPage() {
   const { event, activePlan, selectedStrategy } = useShaadi();
   const [query, setQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("ALL");

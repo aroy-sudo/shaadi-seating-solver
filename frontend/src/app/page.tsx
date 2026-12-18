@@ -22,7 +22,9 @@ import {
   UnseatedSolvePrompt,
 } from "@/components/ChaosPanels";
 import { PrintableTableCards } from "@/components/PrintableTableCards";
+import { LiveHallWorkspace } from "@/components/resolver/LiveHallWorkspace";
 import { TableInspector } from "@/components/TableInspector";
+import { useResolver } from "@/context/ResolverProvider";
 import { useShaadi } from "@/context/ShaadiProvider";
 import { CHAOS_PRESETS } from "@/lib/chaosPresets";
 import type { Party } from "@/lib/contracts";
@@ -800,7 +802,15 @@ export default function HomePage() {
         </div>
       }
     >
-      <FloorplanWorkspace />
+      <HomeModeRouter />
     </Suspense>
   );
+}
+
+function HomeModeRouter() {
+  const { workspaceMode } = useResolver();
+  if (workspaceMode === "live") {
+    return <LiveHallWorkspace />;
+  }
+  return <FloorplanWorkspace />;
 }
