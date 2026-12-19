@@ -708,7 +708,11 @@ export function ResolverProvider({ children }: { children: React.ReactNode }) {
       if (!token || !activeEvent) return null;
       clearError();
       setIsBusy(true);
-      setBusyMessage("Running <2s zero-displacement Walk-In solver...");
+      setBusyMessage(
+        payload.allow_reshuffle
+          ? "Revising seating plan (minimal reshuffle, keeping checked-in guests locked)..."
+          : "Running <2s zero-displacement Walk-In solver..."
+      );
       try {
         const res = await addWalkInGuest(token, activeEvent.event_id, payload);
         if (mountedRef.current) {

@@ -98,6 +98,9 @@ class SeatingController:
                         vip_tier=p.vip_tier if p else None,
                         is_wheelchair=g.is_wheelchair,
                         is_elderly=g.is_elderly,
+                        rsvp_status=g.rsvp_status,
+                        age=g.age,
+                        description=g.description,
                         seat_weight=g.seat_weight,
                         seat_index=seat_idx,
                         seat_xy=seat_xy,
@@ -307,41 +310,110 @@ class SeatingController:
     def assign_walk_in(self, event_id: str, payload: WalkInRequest) -> WalkInView:
         """
         Fast-path (< 2s) incremental assignment for an unannounced wedding-day walk-in guest.
-        Locks all currently seated guests so nobody is displaced.
+        Stores age, description, and DO_NOT_SIT_WITH exclusions. Locks all currently seated
+        guests by default (0 displaced), or allows minimal reshuffle keeping only checked-in
+        guests locked when allow_reshuffle=True.
         """
         self._get_event_or_404(event_id)
         settings = get_settings()
 
-        party_id = payload.prefer_party_id
-        if party_id is None:
-            walkin_party = GuestParty(
-                event_id=event_id,
-                family_name=payload.family_name,
-                side=payload.side,
-                vip_tier=payload.vip_tier,
+        # Snapshot current active assignments so we can report exact displaced count
+        prev_plan = self.db.scalar(
+            select(SeatingPlan).where(
+                SeatingPlan.event_id == event_id,
+                SeatingPlan.is_active.is_(True),
             )
-            self.db.add(walkin_party)
-            self.db.flush()
-            party_id = walkin_party.party_id
-
-        guest = Guest(
-            event_id=event_id,
-            party_id=party_id,
-            full_name=payload.full_name,
-            rsvp_status="WALK_IN",
-            is_wheelchair=payload.is_wheelchair,
-            is_elderly=payload.is_elderly,
-            needs_highchair=payload.needs_highchair,
         )
-        self.db.add(guest)
-        self.db.flush()
+        prev_assignments: dict[str, str] = {}
+        if prev_plan is not None:
+            for a in self.db.scalars(
+                select(SeatAssignment).where(SeatAssignment.plan_id == prev_plan.plan_id)
+            ).all():
+                prev_assignments[a.guest_id] = a.table_id
 
-        plan = self._run_solver_and_persist(
-            event_id=event_id,
-            mode="INCREMENTAL_DELTA",
-            buffer_seats_per_table=0,
-            max_time_seconds=settings.walkin_solver_max_time_seconds,
-            lock_existing_active=True,
+        # Resolve and validate avoided relative guest IDs
+        avoid_ids = list(dict.fromkeys(gid for gid in payload.avoid_guest_ids if gid))
+        avoided_names: list[str] = []
+        if avoid_ids:
+            existing_avoid = list(
+                self.db.scalars(
+                    select(Guest).where(
+                        Guest.event_id == event_id,
+                        Guest.guest_id.in_(avoid_ids),
+                    )
+                ).all()
+            )
+            found_map = {g.guest_id: g.full_name for g in existing_avoid}
+            missing = [gid for gid in avoid_ids if gid not in found_map]
+            if missing:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Unknown avoid_guest_ids for event '{event_id}': {missing}",
+                )
+            avoided_names = [found_map[gid] for gid in avoid_ids]
+
+        effective_elderly = payload.is_elderly or (payload.age is not None and payload.age >= 60)
+
+        try:
+            party_id = payload.prefer_party_id
+            if party_id is None:
+                walkin_party = GuestParty(
+                    event_id=event_id,
+                    family_name=payload.family_name,
+                    side=payload.side,
+                    vip_tier=payload.vip_tier,
+                )
+                self.db.add(walkin_party)
+                self.db.flush()
+                party_id = walkin_party.party_id
+
+            guest = Guest(
+                event_id=event_id,
+                party_id=party_id,
+                full_name=payload.full_name,
+                rsvp_status="WALK_IN",
+                is_wheelchair=payload.is_wheelchair,
+                is_elderly=effective_elderly,
+                needs_highchair=payload.needs_highchair,
+                age=payload.age,
+                description=payload.description.strip() if payload.description else None,
+            )
+            self.db.add(guest)
+            self.db.flush()
+
+            for target_gid in avoid_ids:
+                self.db.add(
+                    GuestConstraint(
+                        event_id=event_id,
+                        guest_a_id=guest.guest_id,
+                        guest_b_id=target_gid,
+                        constraint_type="DO_NOT_SIT_WITH",
+                        weight=100,
+                    )
+                )
+            self.db.flush()
+
+            plan = self._run_solver_and_persist(
+                event_id=event_id,
+                mode="INCREMENTAL_DELTA",
+                buffer_seats_per_table=0,
+                max_time_seconds=settings.walkin_solver_max_time_seconds,
+                lock_existing_active=not payload.allow_reshuffle,
+            )
+        except Exception:
+            self.db.rollback()
+            raise
+
+        new_assignments = {
+            a.guest_id: a.table_id
+            for a in self.db.scalars(
+                select(SeatAssignment).where(SeatAssignment.plan_id == plan.plan_id)
+            ).all()
+        }
+        displaced_count = sum(
+            1
+            for gid, old_tid in prev_assignments.items()
+            if gid in new_assignments and new_assignments[gid] != old_tid
         )
 
         assignment = self.db.scalar(
@@ -363,5 +435,10 @@ class SeatingController:
             assigned_table_code=table.table_code,
             seat_index=assignment.seat_index or 1,
             solver_time_ms=plan.solver_time_ms or 0,
-            displaced_guests=0,
+            displaced_guests=displaced_count,
+            is_wheelchair=guest.is_wheelchair,
+            is_elderly=guest.is_elderly,
+            age=guest.age,
+            description=guest.description,
+            avoided_guest_names=avoided_names,
         )

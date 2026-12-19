@@ -13,6 +13,7 @@ from sqlalchemy import (
     Integer,
     JSON,
     String,
+    Text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -165,6 +166,8 @@ class Guest(Base):
     is_wheelchair: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_elderly: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     needs_highchair: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     pinned_table_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("venue_tables.table_id", ondelete="SET NULL"), nullable=True
     )

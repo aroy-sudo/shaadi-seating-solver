@@ -74,6 +74,8 @@ class GuestView(BaseModel):
     is_wheelchair: bool
     is_elderly: bool
     needs_highchair: bool
+    age: int | None = None
+    description: str | None = None
     seat_weight: int
     pinned_table_id: str | None
 
@@ -106,6 +108,10 @@ class WalkInRequest(BaseModel):
     is_wheelchair: bool = False
     is_elderly: bool = False
     needs_highchair: bool = False
+    age: int | None = Field(default=None, ge=0, le=120)
+    description: str | None = Field(default=None, max_length=500)
+    avoid_guest_ids: list[str] = Field(default_factory=list)
+    allow_reshuffle: bool = False
     prefer_party_id: str | None = None
 
 
@@ -121,6 +127,11 @@ class WalkInView(BaseModel):
     seat_index: int
     solver_time_ms: int
     displaced_guests: int = 0
+    is_wheelchair: bool = False
+    is_elderly: bool = False
+    age: int | None = None
+    description: str | None = None
+    avoided_guest_names: list[str] = Field(default_factory=list)
 
 
 class PartySummaryView(BaseModel):

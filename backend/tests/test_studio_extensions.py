@@ -138,3 +138,65 @@ def test_analyze_media_opencv_fallback_without_yolo_weights(
     assert body["tables_detected"] >= 6
     assert body["chairs_detected"] >= 24
     assert len(body["detection_boxes"]) > 0
+
+
+def test_walk_in_profile_age_wheelchair_and_avoid_relatives(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Surprise walk-in uncle persists age/description, auto-flags elder at 60+, and respects avoid_guest_ids."""
+    ev = client.post("/v1/events/seed-demo", headers=auth_headers).json()
+    eid = ev["event_id"]
+
+    roster_before = client.get(f"/v1/events/{eid}/roster", headers=auth_headers).json()
+    sharma = next(g for g in roster_before["guests"] if g["full_name"] == "Rajesh Sharma")
+    active_before = client.get(
+        f"/v1/events/{eid}/seating-plans/active", headers=auth_headers
+    ).json()
+    sharma_table = next(
+        t for t in active_before["tables"] if any(g["guest_id"] == sharma["guest_id"] for g in t["guests"])
+    )
+
+    resp = client.post(
+        f"/v1/events/{eid}/walk-in",
+        headers=auth_headers,
+        json={
+            "full_name": "Surprise Uncle Verma",
+            "family_name": "Verma Walk-In",
+            "side": "GROOM",
+            "is_wheelchair": True,
+            "is_elderly": False,
+            "age": 68,
+            "description": "Paraplegic maternal uncle arriving late, needs WC aisle access",
+            "avoid_guest_ids": [sharma["guest_id"]],
+            "allow_reshuffle": False,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["is_wheelchair"] is True
+    assert body["is_elderly"] is True  # auto-flagged from age >= 60
+    assert body["age"] == 68
+    assert "Paraplegic" in (body["description"] or "")
+    assert body["avoided_guest_names"] == ["Rajesh Sharma"]
+    assert body["displaced_guests"] == 0
+    assert body["assigned_table_id"] != sharma_table["table_id"]
+
+    # Verify table assigned is wheelchair-accessible & guest profile persisted in active plan + roster
+    active_after = client.get(
+        f"/v1/events/{eid}/seating-plans/active", headers=auth_headers
+    ).json()
+    assigned_table = next(t for t in active_after["tables"] if t["table_id"] == body["assigned_table_id"])
+    assert assigned_table["wheelchair_accessible"] is True
+    assert active_after["explainability"]["conflict_violations"] == 0
+    seated_uncle = next(g for g in assigned_table["guests"] if g["guest_id"] == body["guest_id"])
+    assert seated_uncle["rsvp_status"] == "WALK_IN"
+    assert seated_uncle["age"] == 68
+    assert seated_uncle["description"] == body["description"]
+
+    roster_after = client.get(f"/v1/events/{eid}/roster", headers=auth_headers).json()
+    assert any(
+        c["constraint_type"] == "DO_NOT_SIT_WITH"
+        and {c["guest_a_id"], c["guest_b_id"]} == {body["guest_id"], sharma["guest_id"]}
+        for c in roster_after["constraints"]
+    )
+

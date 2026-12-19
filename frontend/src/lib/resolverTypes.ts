@@ -177,6 +177,9 @@ export interface SeatAssignmentView {
   vip_tier: VIPTier | string | null;
   is_wheelchair: boolean;
   is_elderly: boolean;
+  rsvp_status?: string;
+  age?: number | null;
+  description?: string | null;
   seat_weight: number;
   seat_index: number;
   seat_xy: [number, number] | null;
@@ -230,6 +233,8 @@ export interface RosterGuestView {
   is_wheelchair: boolean;
   is_elderly: boolean;
   needs_highchair: boolean;
+  age?: number | null;
+  description?: string | null;
   seat_weight: number;
   pinned_table_id: string | null;
 }
@@ -293,6 +298,10 @@ export interface WalkInRequestPayload {
   is_wheelchair: boolean;
   is_elderly: boolean;
   needs_highchair: boolean;
+  age?: number | null;
+  description?: string | null;
+  avoid_guest_ids?: string[];
+  allow_reshuffle?: boolean;
   prefer_party_id?: string | null;
 }
 
@@ -306,6 +315,11 @@ export interface WalkInView {
   seat_index: number;
   solver_time_ms: number;
   displaced_guests: number;
+  is_wheelchair?: boolean;
+  is_elderly?: boolean;
+  age?: number | null;
+  description?: string | null;
+  avoided_guest_names?: string[];
 }
 
 export interface HITLApproveRequestPayload {

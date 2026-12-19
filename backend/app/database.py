@@ -42,13 +42,21 @@ def init_db() -> None:
     Base.metadata.create_all(bind=engine)
     if engine.dialect.name == "sqlite":
         inspector = inspect(engine)
-        if "venue_tables" in inspector.get_table_names():
+        table_names = set(inspector.get_table_names())
+        if "venue_tables" in table_names:
             cols = {col["name"] for col in inspector.get_columns("venue_tables")}
             if "chair_positions" not in cols:
                 with engine.begin() as conn:
                     conn.execute(
                         text("ALTER TABLE venue_tables ADD COLUMN chair_positions JSON DEFAULT '[]'")
                     )
+        if "guests" in table_names:
+            guest_cols = {col["name"] for col in inspector.get_columns("guests")}
+            with engine.begin() as conn:
+                if "age" not in guest_cols:
+                    conn.execute(text("ALTER TABLE guests ADD COLUMN age INTEGER"))
+                if "description" not in guest_cols:
+                    conn.execute(text("ALTER TABLE guests ADD COLUMN description TEXT"))
 
 
 def get_db() -> Generator[Session, None, None]:

@@ -39,6 +39,9 @@ class SeatAssignmentView(BaseModel):
     vip_tier: str | None = None
     is_wheelchair: bool
     is_elderly: bool
+    rsvp_status: str = "CONFIRMED"
+    age: int | None = None
+    description: str | None = None
     seat_weight: int
     seat_index: int
     seat_xy: list[float] | None = None

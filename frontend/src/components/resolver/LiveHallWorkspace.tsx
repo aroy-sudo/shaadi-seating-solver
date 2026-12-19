@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   Camera,
   CheckCircle2,
+  FileDown,
   Play,
   Plus,
   Shield,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { LiveWalkInPanel } from "@/components/resolver/LiveOpsPanels";
+import { GroupChatPdfSheet } from "@/components/resolver/GroupChatPdfSheet";
 import {
   LiveMetricFloorplan,
   type LiveLens,
@@ -213,6 +215,17 @@ export function LiveHallWorkspace() {
           >
             <UserPlus className="h-3.5 w-3.5" />
             <span>&lt;2s Walk-In</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!seatingPlan}
+            onClick={() => window.print()}
+            title="Save revised seating plan as PDF to share in wedding group chat"
+            className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d2824] hover:bg-[#fef5e2] disabled:opacity-45"
+          >
+            <FileDown className="h-3.5 w-3.5 text-[#c27d18]" />
+            <span className="hidden sm:inline">Export PDF</span>
           </button>
         </div>
       </div>
@@ -437,6 +450,12 @@ export function LiveHallWorkspace() {
         onAfterScan={() => {
           setSelectedTableId(null);
         }}
+      />
+
+      <GroupChatPdfSheet
+        event={activeEvent}
+        plan={seatingPlan}
+        lastWalkIn={lastWalkIn}
       />
     </div>
   );
