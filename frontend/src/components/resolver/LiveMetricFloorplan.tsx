@@ -448,7 +448,7 @@ export function LiveMetricFloorplan({
             <div className="flex items-center gap-2 min-w-0">
               <Move className="h-3.5 w-3.5 text-[#c27d18] shrink-0" />
               <span className="truncate font-semibold">
-                HITL Floorplan Edit: Drag tables or obstacles in meters, then approve for spatial check
+                Edit Layout: Drag tables or obstacles to match your room, then click Save
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -516,7 +516,7 @@ export function LiveMetricFloorplan({
                 type="button"
                 onClick={() => onEditModeChange(true)}
                 className="tactile-btn inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#0d2824] hover:bg-[#fef5e2]"
-                title="Drag tables/zones and run Pipeline B spatial recalculation"
+                title="Drag tables or obstacles to adjust your hall layout"
               >
                 <Move className="h-3.5 w-3.5 text-[#c27d18]" />
                 <span className="hidden sm:inline">Edit Layout</span>
@@ -589,8 +589,8 @@ export function LiveMetricFloorplan({
                 Source:{" "}
                 <strong className="text-[#0d2824]">
                   {scanPreview.analysisMode === "YOLO11X_SAHI"
-                    ? "YOLO11x + SAHI"
-                    : "OpenCV Contour Vision"}
+                    ? "AI Vision Scan"
+                    : "Smart Room Scan"}
                 </strong>
               </span>
               {scanPreview.scaleMPerPx && (
@@ -613,7 +613,7 @@ export function LiveMetricFloorplan({
               <ScanLine className="h-8 w-8 mx-auto text-[#c27d18]" />
               <p className="text-sm font-bold text-[#0d2824]">No floorplan scanned yet</p>
               <p>
-                Click <strong>Scan Venue Photo</strong> or <strong>Load Demo Hall</strong> to generate an interactive metric GeoJSON hall.
+                Click <strong>Scan Venue Photo</strong> or <strong>Load Demo Hall</strong> to generate an interactive hall floorplan.
               </p>
             </div>
           ) : (

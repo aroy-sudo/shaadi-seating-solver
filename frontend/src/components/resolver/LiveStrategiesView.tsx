@@ -53,10 +53,10 @@ export function LiveStrategiesView() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#0d2824]">
-            Spatial Pipeline A → B → C &amp; Explainability Audit
+            How Your Seating Plan Works &amp; Quality Report
           </h1>
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
-            Live backend telemetry from {activeEvent?.name ?? "FastAPI"}: Perception + Spatial Graph + OR-Tools CP-SAT.
+            Live summary for {activeEvent?.name ?? "your wedding event"}: room scan, accessibility checks, and smart guest seating.
           </p>
         </div>
       </div>
@@ -67,7 +67,7 @@ export function LiveStrategiesView() {
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0d2824]">
               <ScanLine className="h-4 w-4 text-[#c27d18]" />
-              Pipeline A · Vision &amp; Polygons
+              Step 1 · Room Scan
             </span>
             <span className="rounded-full bg-[#fef5e2] border border-[#efd29a] px-2 py-0.5 text-[10.5px] font-semibold text-[#8a5105]">
               {activeEvent?.floorplan_status ?? "PENDING"}
@@ -82,7 +82,7 @@ export function LiveStrategiesView() {
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0d2824]">
               <Workflow className="h-4 w-4 text-[#047857]" />
-              Pipeline B · Spatial Clearance
+              Step 2 · Spacing &amp; Access
             </span>
             <span className="rounded-full bg-[#e8f7f0] border border-[#a7e2c8] px-2 py-0.5 text-[10.5px] font-semibold text-[#047857]">
               -0.60m Erosion
@@ -99,7 +99,7 @@ export function LiveStrategiesView() {
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0d2824]">
               <Cpu className="h-4 w-4 text-[#294c7a]" />
-              Pipeline C · OR-Tools CP-SAT
+              Step 3 · Smart Seating
             </span>
             <span className="rounded-full bg-[#eef4fb] border border-[#c4d6ec] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#294c7a]">
               {seatingPlan?.solver_time_ms != null
@@ -120,7 +120,7 @@ export function LiveStrategiesView() {
           <div className="rounded-xl border border-[var(--border-subtle)] bg-white p-4 space-y-3">
             <div className="flex items-center gap-2 text-sm font-bold text-[#0d2824]">
               <SlidersHorizontal className="h-4 w-4 text-[#c27d18]" />
-              <span>CP-SAT Solver Controls</span>
+              <span>Seating Preferences</span>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs">
@@ -133,7 +133,7 @@ export function LiveStrategiesView() {
                 >
                   <option value="FULL">FULL Re-Optimize</option>
                   <option value="INCREMENTAL_DELTA">
-                    INCREMENTAL_DELTA (Keep Checked-In)
+                    Update Only (Keep Checked-In Guests)
                   </option>
                 </select>
               </div>
@@ -166,7 +166,7 @@ export function LiveStrategiesView() {
                 className="tactile-btn w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0d2824] px-4 py-2 text-xs font-semibold text-[#e3b65b] disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" />
-                Run POST /v1/events/&#123;id&#125;/solve
+                Generate Seating Plan
               </button>
             )}
           </div>
@@ -197,7 +197,7 @@ export function LiveStrategiesView() {
           {/* Per-Table Metric Matrix */}
           <div className="rounded-xl border border-[var(--border-subtle)] bg-white overflow-hidden">
             <div className="px-4 py-2.5 bg-[#f8f5ee] border-b border-[var(--border-subtle)] text-xs font-bold text-[#0d2824]">
-              Per-Table Metric Audit (Pipeline B)
+              Table-by-Table Comfort Check
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[11px]">

@@ -241,7 +241,7 @@ export function LiveWalkInPanel({
           }`}
         >
           <Radio className="h-3 w-3" />
-          {wsConnected ? "WS Live" : "Connecting"}
+          {wsConnected ? "Live Sync" : "Connecting"}
         </span>
       </div>
 
@@ -256,7 +256,7 @@ export function LiveWalkInPanel({
             onClick={() => void runSolve()}
             className="tactile-btn rounded-lg bg-[#0d2824] px-3 py-1.5 font-semibold text-[#f6f3ec]"
           >
-            Run CP-SAT Solve
+            Generate Seating Plan
           </button>
         </div>
       ) : (
@@ -613,7 +613,7 @@ export function LiveWalkInPanel({
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-secondary)]">
                 <Activity className="h-3.5 w-3.5 text-[#047857]" />
-                <span>Live WebSocket Stream</span>
+                <span>Recent Updates</span>
               </div>
               <div className="rounded-xl border border-[var(--border-subtle)] bg-white divide-y divide-[var(--border-subtle)] max-h-40 overflow-y-auto text-[11px]">
                 {wsFeed.slice(0, 6).map((item) => (

@@ -65,10 +65,10 @@ export function LiveSimulatorView() {
         <div>
           <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#0d2824] flex items-center gap-2">
             <Zap className="h-5 w-5 text-[#c27d18]" />
-            Wedding-Day Live Walk-In &amp; WebSocket Studio
+            Wedding-Day Walk-In &amp; Conflict Check
           </h1>
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
-            Seat unannounced walk-in guests in &lt;2s with zero displacement, or test 422 CP-SAT IIS conflict recovery.
+            Seat surprise guests in seconds without moving already-seated families, or preview how conflicts are caught.
           </p>
         </div>
 
@@ -81,7 +81,7 @@ export function LiveSimulatorView() {
             }`}
           >
             <Radio className="h-3.5 w-3.5" />
-            {wsConnected ? "WebSocket Subscribed" : "WS Disconnected"}
+            {wsConnected ? "Live Sync On" : "Reconnecting"}
           </span>
 
           {(currentRole === "PLANNER" || currentRole === "HOST") &&
@@ -94,7 +94,7 @@ export function LiveSimulatorView() {
                 className="tactile-btn inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
-                Test 422 Feud Conflict Diagnostic
+                Preview Conflict Warning
               </button>
             )}
         </div>
@@ -105,7 +105,7 @@ export function LiveSimulatorView() {
           <div className="space-y-1">
             <div className="font-bold text-rose-800 flex items-center gap-1.5">
               <AlertTriangle className="h-4 w-4" />
-              422 Unsatisfiable Rules: {infeasibility.reason}
+              Scheduling Conflict: {infeasibility.reason}
             </div>
             <p>{infeasibility.detail}</p>
             {infeasibility.suggested_tables_to_clear.length > 0 && (

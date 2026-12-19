@@ -277,7 +277,7 @@ export function LiveGuestsView() {
           <div className="flex items-center gap-2 text-xs font-bold text-[#0d2824]">
             <ShieldAlert className="h-4 w-4 text-[#b91c1c]" />
             <span>
-              Enforced CP-SAT Social Constraints ({roster?.constraints.length})
+              Family &amp; Seating Rules ({roster?.constraints.length})
             </span>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">

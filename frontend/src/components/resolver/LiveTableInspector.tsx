@@ -95,7 +95,7 @@ export function LiveTableInspector({
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-1.5 font-bold text-rose-800">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>422 Solver Conflict: {infeasibility.reason}</span>
+          <span>Scheduling Conflict: {infeasibility.reason}</span>
         </div>
         <button
           type="button"
@@ -168,7 +168,7 @@ export function LiveTableInspector({
                   className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[#0d2824] px-3 py-1.5 text-xs font-semibold text-[#f6f3ec] disabled:opacity-50"
                 >
                   <Play className="h-3.5 w-3.5 text-[#e3b65b]" />
-                  Run OR-Tools CP-SAT
+                  Generate Seating Plan
                 </button>
               )}
               <button

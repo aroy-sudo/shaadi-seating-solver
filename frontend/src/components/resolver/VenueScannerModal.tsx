@@ -44,7 +44,6 @@ export function VenueScannerModal({
   const [viewMode, setViewMode] = useState<"auto" | "overhead" | "perspective">("auto");
   const [autoApprove, setAutoApprove] = useState(true);
   const [conf, setConf] = useState(0.25);
-  const [geminiKey, setGeminiKey] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
@@ -58,7 +57,6 @@ export function VenueScannerModal({
       view: viewMode,
       conf,
       autoApprove,
-      geminiApiKey: geminiKey || null,
     });
     if (res) {
       onAfterScan?.();
@@ -73,7 +71,6 @@ export function VenueScannerModal({
       view: viewMode,
       conf,
       autoApprove,
-      geminiApiKey: geminiKey || null,
     });
     if (res) {
       onAfterScan?.();
@@ -93,10 +90,10 @@ export function VenueScannerModal({
             <Camera className="h-4 w-4 text-[#e3b65b]" />
             <div>
               <h2 className="text-sm font-bold">
-                AI Venue Scanner (Photo / Walkthrough Video → Metric Hall)
+                Scan Venue Photo or Walkthrough Video
               </h2>
               <p className="text-[11px] text-[#a7c2bb]">
-                Calls POST /v1/events/&#123;id&#125;/scan/analyze-media to extract tables, chairs &amp; metric floorplan
+                Automatically detects tables, chairs, stage, and walking aisles to build your hall layout
               </p>
             </div>
           </div>
@@ -125,8 +122,8 @@ export function VenueScannerModal({
                 className="w-full rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 text-xs"
               >
                 <option value="auto">Auto Detect (Recommended)</option>
-                <option value="overhead">Overhead Drone / BEV</option>
-                <option value="perspective">Perspective Walkthrough</option>
+                <option value="overhead">Overhead / Top-Down Photo</option>
+                <option value="perspective">Walkthrough / Angled Photo</option>
               </select>
             </div>
 
@@ -145,7 +142,7 @@ export function VenueScannerModal({
               />
             </div>
 
-            <div className="flex flex-col justify-between">
+            <div className="flex flex-col justify-center">
               <label className="inline-flex items-center gap-2 font-semibold text-[#0d2824] cursor-pointer">
                 <input
                   type="checkbox"
@@ -153,15 +150,11 @@ export function VenueScannerModal({
                   onChange={(e) => setAutoApprove(e.target.checked)}
                   className="accent-[#047857]"
                 />
-                Auto-Run Spatial Pipeline B
+                Auto-check spacing &amp; accessibility
               </label>
-              <input
-                type="password"
-                value={geminiKey}
-                onChange={(e) => setGeminiKey(e.target.value)}
-                placeholder="Optional X-Gemini-Api-Key"
-                className="mt-1.5 w-full rounded-lg border border-[var(--border-subtle)] bg-white px-2 py-1 text-[11px]"
-              />
+              <span className="mt-1 text-[10.5px] text-[var(--ink-secondary)]">
+                Checks wheelchair aisles &amp; stage sightlines after scan
+              </span>
             </div>
           </div>
 
@@ -219,7 +212,7 @@ export function VenueScannerModal({
               {isBusy ? (
                 <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#704004]">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Running perception &amp; metric BEV projection...
+                  Detecting tables &amp; chairs from your photo...
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#704004]">
@@ -242,8 +235,8 @@ export function VenueScannerModal({
                 <span className="inline-flex items-center gap-1 rounded-full bg-white border border-[#a7e2c8] px-2 py-0.5 text-[10.5px] font-semibold text-[#047857]">
                   <Sparkles className="h-3 w-3" />
                   {lastScanPreview.analysisMode === "YOLO11X_SAHI"
-                    ? "YOLO11x + SAHI"
-                    : "OpenCV Contour Vision"}
+                    ? "AI Vision Scan"
+                    : "Smart Room Scan"}
                 </span>
               </div>
 

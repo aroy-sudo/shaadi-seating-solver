@@ -382,7 +382,7 @@ export function ResolverProvider({ children }: { children: React.ReactNode }) {
       token,
       (msg) => {
         if (msg.type === "FLOORPLAN_APPROVED") {
-          pushFeed("FLOORPLAN_APPROVED", "Spatial Pipeline B verified walkways & barriers");
+          pushFeed("FLOORPLAN_APPROVED", "Updated walkways, aisles & accessibility checks");
         } else if (msg.type === "SEATING_PLAN_SOLVED") {
           const ms = msg.payload?.solver_time_ms ?? "";
           pushFeed(
@@ -585,7 +585,7 @@ export function ResolverProvider({ children }: { children: React.ReactNode }) {
       if (!token || !activeEvent) return false;
       clearError();
       setIsBusy(true);
-      setBusyMessage("Running Pipeline B Spatial Erosion, Stage LOS & Bottleneck Graph...");
+      setBusyMessage("Checking wheelchair aisles, stage views & walkways...");
       try {
         await approveFloorplan(token, activeEvent.event_id, payload);
         await loadEventBundle(token, activeEvent.event_id);

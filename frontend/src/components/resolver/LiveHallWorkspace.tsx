@@ -204,7 +204,7 @@ export function LiveHallWorkspace() {
               className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[#0d2824] px-3 py-1.5 text-xs font-semibold text-[#f6f3ec] hover:bg-[#153933] disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5 text-[#e3b65b]" />
-              <span>Solve CP-SAT</span>
+              <span>Auto-Seat Guests</span>
             </button>
           )}
 
@@ -324,7 +324,7 @@ export function LiveHallWorkspace() {
           )}
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#047857]">
             <CheckCircle2 className="h-3 w-3" />
-            {wsConnected ? "WebSocket Live" : "FastAPI Synced"}
+            {wsConnected ? "Live Sync" : "Synced"}
           </span>
         </span>
       </div>
