@@ -1,0 +1,38 @@
+SHADI SEATING RESOLVER — TOOLS & TECH STACK USED
+==================================================
+
+1. BACKEND & API (IMPLEMENTED IN THIS WORKSPACE)
+- Python 3.12 (Runtime & virtual environment via uv)
+- FastAPI + Uvicorn (REST APIs, OpenAPI docs, and WebSockets)
+- Pydantic v2 & pydantic-settings (Strict request/response validation & View schemas)
+- MVC Architecture (Models, Views, Controllers, Routers, Domain Engines)
+
+2. SPATIAL GEOMETRY, COMPUTER VISION & AI
+- Shapely (Polygon simplification via Douglas-Peucker, 5-deg orthogonal wall snapping, boundary POI snapping, -0.60m wheelchair clearance erosion)
+- NetworkX (0.25m 8-connected navigation grid, Multi-Source Dijkstra shortest paths, 60% buffet crowd bottleneck detection)
+- Pillow + httpx (2D Bird's-Eye View 0..1000 metric grid overlay + async/sync HTTP client)
+- Google Gemini Vision API (gemini-2.5-flash, single-shot structured JSON output on 1 BEV image per venue, <1,500 tokens)
+- Planned/Cloud CV Stage Tools (per Architecture.md): FFmpeg, COLMAP, Depth Anything V2, SAM2, OpenCV
+
+3. MATHEMATICAL OPTIMIZATION (ZERO-TOKEN SOLVER)
+- Google OR-Tools CP-SAT Solver (Deterministic seed=42 seating assignment, family cohesion, wheelchair weight=2, elderly/VIP/conflict rules, IIS infeasibility diagnostics)
+
+4. DATABASES & LIVE STATE
+- SQLAlchemy 2.0 (ORM Models)
+- SQLite (Local development & test database)
+- Amazon Aurora PostgreSQL Serverless v2 + PostGIS (Production spatial & relational DDL in sql/postgis_schema.sql)
+- Amazon DynamoDB / ShadiLiveState pattern (Sub-10ms QR check-ins, WebSocket connections, 24h idempotency keys)
+
+5. AWS CLOUD INFRASTRUCTURE (PRODUCTION ARCHITECTURE)
+- AWS Lambda + AWS Lambda Web Adapter (API & CPU pipeline compute)
+- AWS Lambda Managed Instances (GPU) (SAM2 masking)
+- AWS Step Functions (Standard + .waitForTaskToken for Human-in-the-Loop approval)
+- AWS Batch on EC2 Spot GPUs (COLMAP / 3D photogrammetry)
+- Amazon ECS Fargate (16 vCPU overflow for 1,500+ guest mega-weddings)
+- Amazon API Gateway (HTTP + WebSocket APIs) & Amazon Cognito (JWT RBAC)
+- Amazon S3 (SSE-KMS, presigned uploads) & Amazon CloudFront
+- Amazon EventBridge, SQS, SNS, Secrets Manager, ECR, AWS CDK, CloudWatch & X-Ray
+
+6. TESTING & QUALITY ASSURANCE
+- pytest & pytest-asyncio (Unit tests for spatial/POI/CP-SAT + full end-to-end API & WebSocket tests)
+- FastAPI TestClient (HTTP & WebSocket integration testing)
