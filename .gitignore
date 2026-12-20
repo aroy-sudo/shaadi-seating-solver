@@ -46,3 +46,16 @@ Thumbs.db
 *.swo
 .vscode/
 .idea/
+
+# Local credentials, generated files and deployment state
+.aws/
+credentials
+*.p12
+*.pfx
+*.tsbuildinfo
+next-env.d.ts
+samconfig.yaml
+samconfig.yml
+packaged.yaml
+.playwright-mcp/
+.codex/
