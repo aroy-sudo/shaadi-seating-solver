@@ -1,3 +1,2 @@
-ortools
-boto3
-pytest
+ortools==9.15.6755
+boto3==1.45.5

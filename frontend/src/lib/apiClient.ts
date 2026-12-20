@@ -31,6 +31,24 @@ export function getApiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 }
 
+let pageSession: string | undefined;
+
+function demoSession(): string {
+  const key = "shaadi.demoSession.v1";
+  try {
+    const saved = window.localStorage.getItem(key);
+    if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(saved)) {
+      return saved;
+    }
+    pageSession ??= crypto.randomUUID();
+    window.localStorage.setItem(key, pageSession);
+    return pageSession;
+  } catch {
+    // Private browsing may block storage. Keep the session until reload.
+    return (pageSession ??= crypto.randomUUID());
+  }
+}
+
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const baseUrl = getApiBaseUrl();
   if (!baseUrl) {
@@ -39,7 +57,9 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
 
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${demoSession()}`,
+  };
   if (init?.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -182,7 +202,7 @@ export async function pollJobUntilDone(
   jobId: string,
   onTick?: (job: SeatingJob) => void,
   intervalMs: number = 1500,
-  maxAttempts: number = 60,
+  maxAttempts: number = 120,
   signal?: AbortSignal
 ): Promise<SeatingJob> {
   let transientErrors = 0;
@@ -210,15 +230,15 @@ export async function pollJobUntilDone(
     }
 
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(resolve, intervalMs);
-      signal?.addEventListener(
-        "abort",
-        () => {
-          clearTimeout(timer);
-          reject(new DOMException("Polling aborted", "AbortError"));
-        },
-        { once: true }
-      );
+      const abort = () => {
+        clearTimeout(timer);
+        reject(new DOMException("Polling aborted", "AbortError"));
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener("abort", abort);
+        resolve();
+      }, intervalMs);
+      signal?.addEventListener("abort", abort, { once: true });
     });
   }
   throw new Error("Timed out waiting for Step Functions seating job to finish.");

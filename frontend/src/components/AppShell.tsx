@@ -218,7 +218,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ref={topActionsRef}
           className="flex items-center gap-1.5 shrink-0"
         >
-          {/* Seamless Dual-Mode Pill: Live FastAPI AI vs 400-Guest Showcase */}
+          {mockMode && (
           <div
             role="group"
             aria-label="Workspace Data Source"
@@ -262,6 +262,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>400 Hall</span>
             </button>
           </div>
+          )}
 
           {!isLive && (
             <button

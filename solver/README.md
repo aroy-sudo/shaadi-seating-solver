@@ -16,8 +16,18 @@
 cd solver
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt pytest
 pytest
 ```
 
 Remember: `pytest` MUST pass before finishing any task.
+
+Build the shared image from this directory with
+`docker buildx build --platform linux/amd64 --provenance=false --sbom=false --load -t shaadi-solver .`.
+The three Lambda commands are `handlers.validate`, `handlers.solve`, and
+`handlers.evaluate`. All use `EVENTS_TABLE` and `JOBS_TABLE`.
+
+The patch solver first freezes all existing assignments. If that fails, it
+minimizes moved guests, breaking ties by moved parties, within ten seconds.
+The evaluator checks the hard constraints again and commits the staged event
+and successful job in one conditional DynamoDB transaction.

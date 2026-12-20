@@ -33,7 +33,7 @@ describe("Seam 1: apiClient + mockSolver lifecycle", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_USE_MOCK", "true");
     vi.stubEnv("NEXT_PUBLIC_API_URL", "");
-    vi.stubGlobal("window", { sessionStorage: createMemoryStorage() });
+    vi.stubGlobal("window", { sessionStorage: createMemoryStorage(), localStorage: createMemoryStorage() });
     resetMockStoreForTests();
   });
 
@@ -169,6 +169,11 @@ describe("Seam 1: apiClient + mockSolver lifecycle", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const res = await loadEventWithAutoSeed(DEFAULT_EVENT_ID);
+    const session = window.localStorage.getItem("shaadi.demoSession.v1");
+    expect(session).toMatch(/^[0-9a-f-]{36}$/);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init.headers.Authorization).toBe(`Bearer ${session}`);
+    }
     expect(res.event.eventId).toBe(DEFAULT_EVENT_ID);
     expect(res.activeJob).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);

@@ -10,6 +10,8 @@ describe("Seam 3: Chaos Simulator presets", () => {
     for (const preset of CHAOS_PRESETS) {
       const payload = preset.buildPayload(SAMPLE_EVENT_400, SAMPLE_JOB_RESULT);
       expect(payload.baseJobId).toBe(SAMPLE_JOB_RESULT.jobId);
+      const ids = [...SAMPLE_EVENT_400.parties, ...(payload.addedParties ?? [])].map(p => p.partyId);
+      expect(new Set(ids).size).toBe(ids.length);
       const hasMutation =
         (payload.addedParties?.length ?? 0) > 0 ||
         (payload.updatedParties?.length ?? 0) > 0 ||

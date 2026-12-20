@@ -1,5 +1,6 @@
 "use client";
 
+import { isMockMode } from "@/lib/apiClient";
 import React, {
   createContext,
   useCallback,
@@ -177,7 +178,7 @@ async function ensureRoleToken(role: UserRole): Promise<{ token: string; user: U
 }
 
 export function ResolverProvider({ children }: { children: React.ReactNode }) {
-  const [workspaceMode, setWorkspaceModeState] = useState<WorkspaceMode>("live");
+  const [workspaceMode, setWorkspaceModeState] = useState<WorkspaceMode>(isMockMode() ? "live" : "showcase");
   const [backendOnline, setBackendOnline] = useState(false);
   const [isBooting, setIsBooting] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
@@ -295,6 +296,10 @@ export function ResolverProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
+    if (!isMockMode()) {
+      setIsBooting(false);
+      return;
+    }
     let cancelled = false;
 
     async function boot() {

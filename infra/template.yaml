@@ -1,0 +1,190 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  SolverImage:
+    Type: String
+    Description: Shared ECR image URI pinned by digest
+Globals:
+  Function:
+    Architectures: [x86_64]
+    Timeout: 20
+    MemorySize: 512
+    Environment:
+      Variables:
+        EVENTS_TABLE: !Ref ShaadiEvents
+        JOBS_TABLE: !Ref SeatingJobs
+Resources:
+  ShaadiEvents:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: ShaadiEvents
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: eventId, AttributeType: S}
+      KeySchema:
+        - {AttributeName: eventId, KeyType: HASH}
+      TimeToLiveSpecification: {AttributeName: expiresAt, Enabled: true}
+  SeatingJobs:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: SeatingJobs
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: eventId, AttributeType: S}
+        - {AttributeName: jobId, AttributeType: S}
+      KeySchema:
+        - {AttributeName: eventId, KeyType: HASH}
+        - {AttributeName: jobId, KeyType: RANGE}
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 10
+      RouteSettings:
+        'POST /events/{eventId}/solve':
+          ThrottlingRateLimit: 0.5
+          ThrottlingBurstLimit: 2
+        'POST /events/{eventId}/rsvp-patch':
+          ThrottlingRateLimit: 0.5
+          ThrottlingBurstLimit: 2
+      CorsConfiguration:
+        AllowOrigins: ['*']
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [Content-Type, Authorization]
+        MaxAge: 3600
+  ApiHandler:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Runtime: python3.12
+      Handler: app.lambda_handler
+      CodeUri: .
+      MemorySize: 512
+      Timeout: 10
+      Environment:
+        Variables:
+          STATE_MACHINE: !Ref SolverWorkflow
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: [!GetAtt ShaadiEvents.Arn, !GetAtt SeatingJobs.Arn]
+            - Effect: Allow
+              Action: states:StartExecution
+              Resource: !Ref SolverWorkflow
+      Events:
+        Seed:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: /events/seed-demo, Method: POST}
+        Read:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: '/events/{eventId}', Method: GET}
+        Start:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: '/events/{eventId}/solve', Method: POST}
+        Patch:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: '/events/{eventId}/rsvp-patch', Method: POST}
+        Poll:
+          Type: HttpApi
+          Properties: {ApiId: !Ref HttpApi, Path: '/events/{eventId}/jobs/{jobId}', Method: GET}
+  Validate:
+    Type: AWS::Serverless::Function
+    Metadata: {SkipBuild: true}
+    Properties:
+      PackageType: Image
+      ImageUri: !Ref SolverImage
+      ImageConfig: {Command: [handlers.validate]}
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt ShaadiEvents.Arn
+  Solve:
+    Type: AWS::Serverless::Function
+    Metadata: {SkipBuild: true}
+    Properties:
+      PackageType: Image
+      ImageUri: !Ref SolverImage
+      ImageConfig: {Command: [handlers.solve]}
+      # Account quota limits Lambda memory to 512 MB.
+      Timeout: 85
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt ShaadiEvents.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt SeatingJobs.Arn
+  Eval:
+    Type: AWS::Serverless::Function
+    Metadata: {SkipBuild: true}
+    Properties:
+      PackageType: Image
+      ImageUri: !Ref SolverImage
+      ImageConfig: {Command: [handlers.evaluate]}
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: [!GetAtt ShaadiEvents.Arn, !GetAtt SeatingJobs.Arn]
+  SolverWorkflow:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      DefinitionUri: statemachine.asl.json
+      DefinitionSubstitutions:
+        ValidateArn: !GetAtt Validate.Arn
+        SolveArn: !GetAtt Solve.Arn
+        EvalArn: !GetAtt Eval.Arn
+        JobsTable: !Ref SeatingJobs
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: [!GetAtt Validate.Arn, !GetAtt Solve.Arn, !GetAtt Eval.Arn]
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt SeatingJobs.Arn
+  ValidateLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Validate}'
+      RetentionInDays: 7
+  SolveLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Solve}'
+      RetentionInDays: 7
+  EvalLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Eval}'
+      RetentionInDays: 7
+  ApiHandlerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${ApiHandler}'
+      RetentionInDays: 7
+Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  StateMachineArn:
+    Value: !Ref SolverWorkflow
+  EventsTableName:
+    Value: !Ref ShaadiEvents
+  JobsTableName:
+    Value: !Ref SeatingJobs

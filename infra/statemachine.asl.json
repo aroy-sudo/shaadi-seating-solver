@@ -1,0 +1,128 @@
+{
+  "StartAt": "Validate",
+  "TimeoutSeconds": 135,
+  "States": {
+    "Validate": {
+      "Type": "Task",
+      "Resource": "${ValidateArn}",
+      "Next": "Solve",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": null,
+          "Next": "MarkFailed"
+        }
+      ]
+    },
+    "Solve": {
+      "Type": "Task",
+      "Resource": "${SolveArn}",
+      "Next": "Eval",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": null,
+          "Next": "MarkFailed"
+        }
+      ]
+    },
+    "Eval": {
+      "Type": "Task",
+      "Resource": "${EvalArn}",
+      "Next": "Done",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": null,
+          "Next": "MarkFailed"
+        }
+      ]
+    },
+    "MarkFailed": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "${JobsTable}",
+        "Key": {
+          "eventId": {
+            "S.$": "$.eventId"
+          },
+          "jobId": {
+            "S.$": "$.jobId"
+          }
+        },
+        "ConditionExpression": "#s = :running",
+        "UpdateExpression": "SET #s=:failed, completedAt=:now, errorMessage=:err",
+        "ExpressionAttributeNames": {
+          "#s": "status"
+        },
+        "ExpressionAttributeValues": {
+          ":running": {
+            "S": "RUNNING"
+          },
+          ":failed": {
+            "S": "FAILED"
+          },
+          ":now": {
+            "S.$": "$$.State.EnteredTime"
+          },
+          ":err": {
+            "S": "No plan was committed. Check seating constraints and retry."
+          }
+        }
+      },
+      "Next": "Failed"
+    },
+    "Failed": {
+      "Type": "Fail"
+    },
+    "Done": {
+      "Type": "Succeed"
+    }
+  }
+}

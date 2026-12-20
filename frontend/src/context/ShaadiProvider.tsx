@@ -204,8 +204,8 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
               );
             }
           },
-          1500,
-          60,
+          undefined,
+          undefined,
           signal
         );
         if (seq !== requestSeqRef.current || signal.aborted) return;
@@ -334,8 +334,8 @@ export function ShaadiProvider({ children }: { children: React.ReactNode }) {
               setPollingMessage(tickMessage(tick));
             }
           },
-          1500,
-          60,
+          undefined,
+          undefined,
           signal
         );
         if (seq !== requestSeqRef.current || signal.aborted) return null;
